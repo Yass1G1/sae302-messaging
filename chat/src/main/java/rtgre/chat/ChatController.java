@@ -1,11 +1,15 @@
 package rtgre.chat;
 
 import javafx.fxml.FXML;
+import javafx.fxml.Initializable;
 import javafx.scene.control.*;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.GridPane;
 
-public class ChatController {
+import java.net.URL;
+import java.util.ResourceBundle;
+
+public class ChatController implements Initializable {
     public MenuItem hostAddMenuItem;
     public MenuItem avatarMenuItem;
     public GridPane aboutMenuItem;
@@ -27,5 +31,10 @@ public class ChatController {
     @FXML
     protected void onHelloButtonClick() {
         welcomeText.setText("Welcome to JavaFX Application!");
+    }
+
+    @Override
+    public void initialize(URL url, ResourceBundle resourceBundle) {
+        ChatApplication.LOGGER.info("Initialisation de l'interface graphique");
     }
 }
