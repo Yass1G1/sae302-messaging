@@ -21,7 +21,7 @@
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
 
-<VBox alignment="TOP_CENTER" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="rtgre.chat.ChatController">
+<VBox alignment="TOP_CENTER" minHeight="400.0" minWidth="600.0" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="rtgre.chat.ChatController">
     <children>
         <MenuBar minHeight="-Infinity" minWidth="-Infinity" VBox.vgrow="NEVER">
             <menus>
@@ -58,13 +58,13 @@
                 <ComboBox fx:id="hostComboBox" maxWidth="1.7976931348623157E308" minWidth="-Infinity" prefWidth="150.0" promptText="Choose host..." GridPane.columnIndex="2" />
                 <TextField fx:id="loginTextField" GridPane.columnIndex="2" GridPane.rowIndex="1" />
                 <ToggleButton fx:id="connectionButton" maxHeight="1.7976931348623157E308" minHeight="-Infinity" mnemonicParsing="false" text="Connection" GridPane.columnIndex="3" GridPane.rowSpan="2" />
-                <ImageView fx:id="avatarImageView" fitHeight="29.0" fitWidth="31.0" pickOnBounds="true" preserveRatio="true" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                <ImageView fx:id="avatarImageView" fitHeight="32.0" fitWidth="24.0" pickOnBounds="true" preserveRatio="true" GridPane.columnIndex="1" GridPane.rowIndex="1" />
             </children>
             <VBox.margin>
                 <Insets bottom="5.0" left="5.0" right="5.0" top="5.0" />
             </VBox.margin>
         </GridPane>
-        <SplitPane fx:id="exchangeSplitPane" dividerPositions="0.5" prefHeight="160.0" prefWidth="200.0" VBox.vgrow="ALWAYS">
+        <SplitPane fx:id="exchangeSplitPane" dividerPositions="0.55" prefHeight="160.0" prefWidth="200.0" VBox.vgrow="ALWAYS">
             <items>
                 <ListView fx:id="postListView" prefHeight="200.0" prefWidth="200.0">
                     <items>
@@ -74,7 +74,7 @@
                         </FXCollections>
                     </items>
                 </ListView>
-                <SplitPane dividerPositions="0.5" orientation="VERTICAL" prefHeight="200.0" prefWidth="200.0">
+                <SplitPane dividerPositions="0.4" orientation="VERTICAL" prefHeight="200.0" prefWidth="200.0">
                     <items>
                         <ListView fx:id="roomsListView" prefHeight="200.0" prefWidth="200.0">
                             <items>
@@ -109,8 +109,8 @@
       <Separator prefWidth="200.0" />
         <HBox VBox.vgrow="NEVER">
             <children>
-                <Label fx:id="statusLabel" text="Status :" />
-                <Label text="Not connected">
+                <Label text="Status :" />
+                <Label fx:id="statusLabel" text="Not connected">
                <HBox.margin>
                   <Insets bottom="5.0" left="5.0" right="5.0" />
                </HBox.margin></Label>
