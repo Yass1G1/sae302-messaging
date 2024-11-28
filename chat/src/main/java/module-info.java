@@ -3,6 +3,7 @@ module rtgre.chat {
     requires javafx.fxml;
     requires java.logging;
     requires java.desktop;
+    requires net.synedra.validatorfx;
 
 
     opens rtgre.chat to javafx.fxml;

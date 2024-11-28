@@ -12,12 +12,13 @@ import java.net.URL;
 import java.util.Date;
 import java.util.Objects;
 import java.util.ResourceBundle;
+import java.util.regex.Pattern;
 
 public class ChatController implements Initializable {
     public MenuItem hostAddMenuItem;
     public MenuItem avatarMenuItem;
     public GridPane aboutMenuItem;
-    public ComboBox hostComboBox;
+    public ComboBox<String> hostComboBox;
     public TextField loginTextField;
     public ToggleButton connectionButton;
     public ImageView avatarImageView;
@@ -29,6 +30,8 @@ public class ChatController implements Initializable {
     public Button sendButton;
     public Label statusLabel;
     public Label dateTimeLabel;
+    private static final Pattern LOGIN_PATTERN = Pattern.compile("^([a-z][a-z0-9]{2,7})$");
+    private static final Pattern SPECIAL_PATTERN = Pattern.compile("[!@#$%&*()_+=|<>?{}\\[\\]/\\\\~-]");
     @FXML
     private Label welcomeText;
 
@@ -66,7 +69,7 @@ public class ChatController implements Initializable {
     public void datetimeLoop() throws InterruptedException {
         while (true) {
             String datetime = "%1$ta %1$te %1$tb %1$tY - %1$tR".formatted(new Date());
-            ChatApplication.LOGGER.info(datetime);
+            // ChatApplication.LOGGER.info(datetime); debug only
             Platform.runLater(() -> dateTimeLabel.setText(datetime));
             try {
                 Thread.sleep(60000);

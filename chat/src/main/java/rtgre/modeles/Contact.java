@@ -1,4 +1,4 @@
-package rtgre.chat.modeles;
+package rtgre.modeles;
 import java.awt.Image;
 
 public class Contact {
@@ -16,6 +16,9 @@ public class Contact {
         return this.login;
     }
 
+    public Image getAvatar() {
+        return this.avatar;
+    }
     public boolean isConnected() {
         return connected;
     }
@@ -26,7 +29,7 @@ public class Contact {
     }
 
     public void setConnected(boolean connected) {
-        this.connected = true;
+        this.connected = connected;
     }
 
     @Override
