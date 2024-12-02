@@ -7,11 +7,14 @@ import javafx.scene.control.*;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.GridPane;
+import net.synedra.validatorfx.Check;
+import net.synedra.validatorfx.Validator;
 
 import java.net.URL;
 import java.util.Date;
 import java.util.Objects;
 import java.util.ResourceBundle;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class ChatController implements Initializable {
@@ -34,6 +37,8 @@ public class ChatController implements Initializable {
     private static final Pattern SPECIAL_PATTERN = Pattern.compile("[!@#$%&*()_+=|<>?{}\\[\\]/\\\\~-]");
     @FXML
     private Label welcomeText;
+
+    private Validator validatorLogin = new Validator();
 
     @FXML
     protected void onHelloButtonClick() {
@@ -62,7 +67,30 @@ public class ChatController implements Initializable {
 
         // Adaptation du status au serveur
         this.statusLabel.setText(this.statusLabel.getText() + " to " + this.hostComboBox.getValue());
+
+        validatorLogin.createCheck()
+                .dependsOn("login", loginTextField.textProperty())
+                .withMethod(this::checkLogin)
+                .decorates(loginTextField)
+                .immediate();
     }
+
+    private void checkLogin(Check.Context context) {
+        Matcher loginMatcher = LOGIN_PATTERN.matcher(loginTextField.getText());
+        if (!loginMatcher.matches()) {
+            context.error("Invalid login");
+        }
+        if ("system".equals(loginTextField.getText()) ||
+                "System".equals(loginTextField.getText()) ||
+                "SYSTEM".equals(loginTextField.getText())) {
+            context.error("Login 'system' not allowed");
+        }
+
+        // Deactivate button if login pattern not respected
+        connectionButton.disableProperty().bind(validatorLogin.containsErrorsProperty());
+    }
+
+
     public void run() throws InterruptedException { // Méthode qui permet d'utiliser start
         datetimeLoop();
     }
@@ -79,4 +107,5 @@ public class ChatController implements Initializable {
         }
 
     }
+
 }
