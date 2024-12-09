@@ -1,6 +1,8 @@
 package rtgre.chat;
 
 import javafx.application.Platform;
+import javafx.embed.swing.SwingFXUtils;
+import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.*;
@@ -9,6 +11,7 @@ import javafx.scene.image.ImageView;
 import javafx.scene.layout.GridPane;
 import net.synedra.validatorfx.Check;
 import net.synedra.validatorfx.Validator;
+import rtgre.modeles.Contact;
 
 import java.net.URL;
 import java.util.Date;
@@ -39,6 +42,7 @@ public class ChatController implements Initializable {
     private Label welcomeText;
 
     private Validator validatorLogin = new Validator();
+    private Contact contact;
 
     @FXML
     protected void onHelloButtonClick() {
@@ -73,23 +77,10 @@ public class ChatController implements Initializable {
                 .withMethod(this::checkLogin)
                 .decorates(loginTextField)
                 .immediate();
+
+        messageTextField.setDisable(true);
+        sendButton.setDisable(true);
     }
-
-    private void checkLogin(Check.Context context) {
-        Matcher loginMatcher = LOGIN_PATTERN.matcher(loginTextField.getText());
-        if (!loginMatcher.matches()) {
-            context.error("Invalid login");
-        }
-        if ("system".equals(loginTextField.getText()) ||
-                "System".equals(loginTextField.getText()) ||
-                "SYSTEM".equals(loginTextField.getText())) {
-            context.error("Login 'system' not allowed");
-        }
-
-        // Deactivate button if login pattern not respected
-        connectionButton.disableProperty().bind(validatorLogin.containsErrorsProperty());
-    }
-
 
     public void run() throws InterruptedException { // Méthode qui permet d'utiliser start
         datetimeLoop();
@@ -108,4 +99,42 @@ public class ChatController implements Initializable {
 
     }
 
+    private void checkLogin(Check.Context context) {
+        Matcher loginMatcher = LOGIN_PATTERN.matcher(loginTextField.getText());
+        if (!loginMatcher.matches()) {
+            if (loginTextField.getText().equals("")) {
+                context.error("Login cannot be empty");
+            }
+            else {
+                context.error("Invalid login");
+            }
+        }
+        if ("system".equals(loginTextField.getText()) ||
+                "System".equals(loginTextField.getText()) ||
+                "SYSTEM".equals(loginTextField.getText())) {
+            context.error("Login 'system' not allowed");
+        }
+
+        // Deactivate button if login pattern not respected
+        connectionButton.disableProperty().bind(validatorLogin.containsErrorsProperty());
+    }
+
+    public Contact getContact() {
+        return contact;
+    }
+
+    public void handleConnection(ActionEvent actionEvent) {
+        java.awt.Image avt = SwingFXUtils.fromFXImage(this.avatarImageView.getImage(), null);
+        this.contact = new Contact(loginTextField.getText(), avt);
+        ChatApplication.LOGGER.info("Contact crée : " + this.contact);
+
+        // handle no-modification policy once connected
+        loginTextField.setDisable(true);
+        avatarImageView.setDisable(true);
+
+        messageTextField.setDisable(false);
+        sendButton.setDisable(false);
+
+        connectionButton.setText("Déconnexion");
+    }
 }
