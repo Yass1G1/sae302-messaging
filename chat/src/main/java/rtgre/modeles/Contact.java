@@ -1,4 +1,7 @@
 package rtgre.modeles;
+import javafx.embed.swing.SwingFXUtils;
+import rtgre.chat.ChatApplication;
+
 import javax.imageio.ImageIO;
 import java.awt.Image;
 import java.awt.image.BufferedImage;
@@ -16,10 +19,15 @@ public class Contact {
         this.avatar = avatar;
     }
 
-    public Contact(String login, boolean connected, File banque_avatars) throws IOException {
+    public Contact(String login, boolean connected, File banque_avatars) {
         this.login = login;
         this.connected = connected;
-        this.avatar = avatarFromLogin(banque_avatars, this.login);
+        try {
+            this.avatar = avatarFromLogin(banque_avatars, this.login);
+        } catch (IOException e) {
+            ChatApplication.LOGGER.info(this.login + " Error while parsing avatar file");
+        }
+
     }
 
     public String getLogin() {
@@ -70,6 +78,10 @@ public class Contact {
     }
 
     public void setAvatarFromFile(File f) {
-
+        try {
+            this.avatar = ImageIO.read(f);
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
     }
 }

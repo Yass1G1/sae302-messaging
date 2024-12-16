@@ -95,22 +95,19 @@ public class ChatController implements Initializable {
 
         contactsListView.setItems(contactsObservableList);
 
-        Contact riri;
-        Contact fifi;
-        try {
-            riri = new Contact(
-                    "riri",
-                    false,
-                    new File(getClass().getResource("banque_avatars.png").getFile()
-                    ));
-            fifi = new Contact(
-                    "fifi",
-                    false,
-                    new File(getClass().getResource("banque_avatars.png").getFile()
-                    ));
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
+        Contact riri = new Contact(
+                "riri",
+                false,
+                new File(getClass().getResource("banque_avatars.png").getFile()
+                ));
+        Contact fifi = new Contact(
+                "fifi",
+                false,
+                new File(getClass().getResource("banque_avatars.png").getFile()
+                ));
+
+
+
 
         contactsObservableList.add(riri);
         contactsObservableList.add(fifi);
@@ -121,6 +118,7 @@ public class ChatController implements Initializable {
     public void run() throws InterruptedException { // Méthode qui permet d'utiliser start
         datetimeLoop();
     }
+
     public void datetimeLoop() throws InterruptedException {
         while (true) {
             String datetime = "%1$ta %1$te %1$tb %1$tY - %1$tR".formatted(new Date());
