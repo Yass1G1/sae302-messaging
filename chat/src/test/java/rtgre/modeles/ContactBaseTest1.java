@@ -1,4 +1,4 @@
-package rtgre.chat.modeles;
+package rtgre.modeles;
 
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;

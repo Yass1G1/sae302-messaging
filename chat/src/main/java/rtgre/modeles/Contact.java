@@ -68,4 +68,8 @@ public class Contact {
         int n = Integer.remainderUnsigned(login.hashCode(), 9);
         return img.getSubimage(n*width, 0, width, height);
     }
+
+    public void setAvatarFromFile(File f) {
+
+    }
 }
