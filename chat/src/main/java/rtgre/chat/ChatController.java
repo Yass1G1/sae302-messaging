@@ -1,18 +1,25 @@
 package rtgre.chat;
 
 import javafx.application.Platform;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
 import javafx.embed.swing.SwingFXUtils;
 import javafx.event.ActionEvent;
+import javafx.event.Event;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.*;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.GridPane;
+import javafx.stage.FileChooser;
 import net.synedra.validatorfx.Check;
 import net.synedra.validatorfx.Validator;
+import rtgre.graphisme.ContactListViewCell;
 import rtgre.modeles.Contact;
 
+import java.io.File;
+import java.io.IOException;
 import java.net.URL;
 import java.util.Date;
 import java.util.Objects;
@@ -31,11 +38,12 @@ public class ChatController implements Initializable {
     public SplitPane exchangeSplitPane;
     public ListView postListView;
     public ListView roomsListView;
-    public ListView contactListView;
+    public ListView contactsListView;
     public TextField messageTextField;
     public Button sendButton;
     public Label statusLabel;
     public Label dateTimeLabel;
+    private ObservableList<Contact> contactsObservableList = FXCollections.observableArrayList();
     private static final Pattern LOGIN_PATTERN = Pattern.compile("^([a-z][a-z0-9]{2,7})$");
     private static final Pattern SPECIAL_PATTERN = Pattern.compile("[!@#$%&*()_+=|<>?{}\\[\\]/\\\\~-]");
     @FXML
@@ -80,6 +88,34 @@ public class ChatController implements Initializable {
 
         messageTextField.setDisable(true);
         sendButton.setDisable(true);
+
+        // Callbacks
+        avatarMenuItem.setOnAction(this::handleAvatarChange);
+        avatarImageView.setOnMouseClicked(this::handleAvatarChange);
+
+        contactsListView.setItems(contactsObservableList);
+
+        Contact riri;
+        Contact fifi;
+        try {
+            riri = new Contact(
+                    "riri",
+                    false,
+                    new File(getClass().getResource("banque_avatars.png").getFile()
+                    ));
+            fifi = new Contact(
+                    "fifi",
+                    false,
+                    new File(getClass().getResource("banque_avatars.png").getFile()
+                    ));
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+
+        contactsObservableList.add(riri);
+        contactsObservableList.add(fifi);
+
+        contactsListView.setCellFactory(contactListView -> new ContactListViewCell());
     }
 
     public void run() throws InterruptedException { // Méthode qui permet d'utiliser start
@@ -109,9 +145,7 @@ public class ChatController implements Initializable {
                 context.error("Invalid login");
             }
         }
-        if ("system".equals(loginTextField.getText()) ||
-                "System".equals(loginTextField.getText()) ||
-                "SYSTEM".equals(loginTextField.getText())) {
+        if ("system".equalsIgnoreCase(loginTextField.getText())) {
             context.error("Login 'system' not allowed");
         }
 
@@ -136,5 +170,19 @@ public class ChatController implements Initializable {
         sendButton.setDisable(false);
 
         connectionButton.setText("Déconnexion");
+    }
+
+    public void handleAvatarChange(Event event) {
+        FileChooser fileChooser = new FileChooser();
+        fileChooser.setTitle("Choisir un avatar");
+        fileChooser.getExtensionFilters().addAll(
+                new FileChooser.ExtensionFilter("Image Files", "*.png", "*.jpg")
+        );
+        File selectedFile = fileChooser.showOpenDialog(avatarImageView.getScene().getWindow()); // for clean integration
+        if (selectedFile != null) {
+            // get "selectedFile" file path
+            Image img = new Image(selectedFile.toURI().toString()); // toURI cuz TP5 2.3 file chooser
+            avatarImageView.setImage(img);
+        }
     }
 }

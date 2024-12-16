@@ -1,5 +1,9 @@
 package rtgre.modeles;
+import javax.imageio.ImageIO;
 import java.awt.Image;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
 
 public class Contact {
     protected String login;
@@ -10,6 +14,12 @@ public class Contact {
     public Contact(String login, Image avatar) {
         this.login = login;
         this.avatar = avatar;
+    }
+
+    public Contact(String login, boolean connected, File banque_avatars) throws IOException {
+        this.login = login;
+        this.connected = connected;
+        this.avatar = avatarFromLogin(banque_avatars, this.login);
     }
 
     public String getLogin() {
@@ -38,5 +48,24 @@ public class Contact {
         if (obj == null || getClass() != obj.getClass()) return false; // classe différentes
         Contact contact = (Contact) obj; // transtypage pour pouvoir comparer les logins
         return login.equals(((Contact) obj).login);
+    }
+
+    public int getUnreadCount() { return 1; }
+
+    /**
+     * Extrait, d'un fichier contenant 9 avatars, une seule image
+     * en utilisant un hash du login pour choisir l'une des images parmi les 9.
+     *
+     * @param fichier   Un fichier contenant 9 avatars
+     * @param login     Un login
+     * @return          Une image parmi les 9
+     * @throws IOException Si le fichier contenant les 9 avatars n'est pas lisible
+     */
+    public static BufferedImage avatarFromLogin(File fichier, String login) throws IOException {
+        BufferedImage img = ImageIO.read(fichier);
+        int width = img.getWidth() / 9;
+        int height = img.getHeight();
+        int n = Integer.remainderUnsigned(login.hashCode(), 9);
+        return img.getSubimage(n*width, 0, width, height);
     }
 }

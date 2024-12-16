@@ -28,7 +28,7 @@
                 <Menu mnemonicParsing="false" text="Edit">
                     <items>
                         <MenuItem fx:id="hostAddMenuItem" mnemonicParsing="false" text="Add host" />
-                        <MenuItem fx:id="avatarMenuItem" mnemonicParsing="false" text="Change avatar" />
+                        <MenuItem fx:id="avatarMenuItem" mnemonicParsing="false" onAction="#handleAvatarChange" text="Change avatar" />
                     </items>
                 </Menu>
                 <Menu mnemonicParsing="false" text="Help">
@@ -58,7 +58,7 @@
                 <ComboBox fx:id="hostComboBox" maxWidth="1.7976931348623157E308" minWidth="-Infinity" prefWidth="150.0" promptText="Choose host..." GridPane.columnIndex="2" />
                 <TextField fx:id="loginTextField" GridPane.columnIndex="2" GridPane.rowIndex="1" />
                 <ToggleButton fx:id="connectionButton" maxHeight="1.7976931348623157E308" minHeight="-Infinity" mnemonicParsing="false" onAction="#handleConnection" text="Connection" GridPane.columnIndex="3" GridPane.rowSpan="2" />
-                <ImageView fx:id="avatarImageView" fitHeight="32.0" fitWidth="24.0" pickOnBounds="true" preserveRatio="true" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                <ImageView fx:id="avatarImageView" fitHeight="32.0" fitWidth="24.0" onMouseClicked="#handleAvatarChange" pickOnBounds="true" preserveRatio="true" GridPane.columnIndex="1" GridPane.rowIndex="1" />
             </children>
             <VBox.margin>
                 <Insets bottom="5.0" left="5.0" right="5.0" top="5.0" />
@@ -84,7 +84,7 @@
                                 </FXCollections>
                             </items>
                         </ListView>
-                        <ListView fx:id="contactListView" prefHeight="200.0" prefWidth="200.0">
+                        <ListView fx:id="contactsListView" prefHeight="200.0" prefWidth="200.0">
                             <items>
                                 <FXCollections fx:factory="observableArrayList">
                                     <String fx:value="user1" />

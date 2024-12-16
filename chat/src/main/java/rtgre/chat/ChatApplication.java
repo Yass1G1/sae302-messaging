@@ -31,7 +31,6 @@ public class ChatApplication extends Application {
 
     }
 
-
     static {
         try {
             InputStream is = ChatApplication.class.getResource("logging.properties").openStream();
