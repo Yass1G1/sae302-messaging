@@ -17,6 +17,7 @@ import net.synedra.validatorfx.Check;
 import net.synedra.validatorfx.Validator;
 import rtgre.graphisme.ContactListViewCell;
 import rtgre.modeles.Contact;
+import rtgre.modeles.ContactMap;
 
 import java.io.File;
 import java.io.IOException;
@@ -51,6 +52,11 @@ public class ChatController implements Initializable {
 
     private Validator validatorLogin = new Validator();
     private Contact contact;
+    private ContactMap contactMap = new ContactMap();
+
+    public ContactMap getContactMap() {
+        return contactMap;
+    }
 
     @FXML
     protected void onHelloButtonClick() {
@@ -106,13 +112,19 @@ public class ChatController implements Initializable {
                 new File(getClass().getResource("banque_avatars.png").getFile()
                 ));
 
-
-
-
         contactsObservableList.add(riri);
         contactsObservableList.add(fifi);
 
         contactsListView.setCellFactory(contactListView -> new ContactListViewCell());
+
+        contactMap.add(riri);
+        contactMap.add(fifi);
+
+        // ### TEMPORARY MODIFICATION ###
+        ChatApplication.LOGGER.info("Liste contacts : " + getContactMap());
+        loginTextField.setText("riri");
+        connectionButton.fire();
+
     }
 
     public void run() throws InterruptedException { // Méthode qui permet d'utiliser start
@@ -158,7 +170,12 @@ public class ChatController implements Initializable {
     public void handleConnection(ActionEvent actionEvent) {
         java.awt.Image avt = SwingFXUtils.fromFXImage(this.avatarImageView.getImage(), null);
         this.contact = new Contact(loginTextField.getText(), avt);
-        ChatApplication.LOGGER.info("Contact crée : " + this.contact);
+        if (!(contactMap.containsKey(this.contact.getLogin()))) {
+            contactMap.add(this.contact);
+            ChatApplication.LOGGER.info("Contact crée : " + this.contact);
+        } else {
+            ChatApplication.LOGGER.info("Contact " + this.contact + " déjà existant !");
+        }
 
         // handle no-modification policy once connected
         loginTextField.setDisable(true);
@@ -168,6 +185,8 @@ public class ChatController implements Initializable {
         sendButton.setDisable(false);
 
         connectionButton.setText("Déconnexion");
+
+
     }
 
     public void handleAvatarChange(Event event) {
@@ -183,4 +202,5 @@ public class ChatController implements Initializable {
             avatarImageView.setImage(img);
         }
     }
+
 }
