@@ -124,6 +124,7 @@ public class ChatController implements Initializable {
         ChatApplication.LOGGER.info("Liste contacts : " + getContactMap());
         loginTextField.setText("riri");
         connectionButton.fire();
+        // ### TEMPORARY MODIFICATION ###
 
     }
 
