@@ -1,4 +1,4 @@
-package rtgre.graphisme;
+package rtgre.chat.graphisme;
 
 import rtgre.chat.ChatController;
 import javafx.embed.swing.SwingFXUtils;

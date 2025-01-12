@@ -15,9 +15,12 @@ import javafx.scene.layout.GridPane;
 import javafx.stage.FileChooser;
 import net.synedra.validatorfx.Check;
 import net.synedra.validatorfx.Validator;
-import rtgre.graphisme.ContactListViewCell;
+import rtgre.chat.graphisme.ContactListViewCell;
+import rtgre.chat.graphisme.PostListViewCell;
 import rtgre.modeles.Contact;
 import rtgre.modeles.ContactMap;
+import rtgre.modeles.Message;
+import rtgre.modeles.Post;
 
 import java.io.File;
 import java.io.IOException;
@@ -44,7 +47,9 @@ public class ChatController implements Initializable {
     public Button sendButton;
     public Label statusLabel;
     public Label dateTimeLabel;
+
     private ObservableList<Contact> contactsObservableList = FXCollections.observableArrayList();
+    private ObservableList<Post> postsObservableList = FXCollections.observableArrayList();
     private static final Pattern LOGIN_PATTERN = Pattern.compile("^([a-z][a-z0-9]{2,7})$");
     private static final Pattern SPECIAL_PATTERN = Pattern.compile("[!@#$%&*()_+=|<>?{}\\[\\]/\\\\~-]");
     @FXML
@@ -54,7 +59,7 @@ public class ChatController implements Initializable {
     private Contact contact;
     private ContactMap contactMap = new ContactMap();
 
-    public ContactMap getContactMap() {
+    public ContactMap getContactsMap() {
         return contactMap;
     }
 
@@ -100,32 +105,37 @@ public class ChatController implements Initializable {
         avatarImageView.setOnMouseClicked(this::handleAvatarChange);
 
         contactsListView.setItems(contactsObservableList);
+        postListView.setItems(postsObservableList);
 
         Contact riri = new Contact(
                 "riri",
                 false,
-                new File(getClass().getResource("banque_avatars.png").getFile()
+                new File(Objects.requireNonNull(getClass().getResource("banque_avatars.png")).getFile()
                 ));
         Contact fifi = new Contact(
                 "fifi",
                 false,
-                new File(getClass().getResource("banque_avatars.png").getFile()
+                new File(Objects.requireNonNull(getClass().getResource("banque_avatars.png")).getFile()
                 ));
 
         contactsObservableList.add(riri);
         contactsObservableList.add(fifi);
 
         contactsListView.setCellFactory(contactListView -> new ContactListViewCell());
+        postListView.setCellFactory(postListView -> new PostListViewCell(this));
 
         contactMap.add(riri);
         contactMap.add(fifi);
 
         // ### TEMPORARY MODIFICATION ###
-        ChatApplication.LOGGER.info("Liste contacts : " + getContactMap());
+        ChatApplication.LOGGER.info("Liste contacts : " + getContactsMap());
         loginTextField.setText("riri");
         connectionButton.fire();
+        //getSelectedContactLogin();
         // ### TEMPORARY MODIFICATION ###
 
+        contactsListView.getSelectionModel().selectedItemProperty().addListener(
+                (observableValue, previous, selected) -> handleContactSelection((Contact) selected));
     }
 
     public void run() throws InterruptedException { // Méthode qui permet d'utiliser start
@@ -203,5 +213,38 @@ public class ChatController implements Initializable {
             avatarImageView.setImage(img);
         }
     }
+
+    public String getSelectedContactLogin() throws IOException {
+        Object selectedItem = contactsListView.getSelectionModel().getSelectedItem();
+        if (selectedItem != null) {
+            ChatApplication.LOGGER.info("Selected contact : " + selectedItem);
+            return selectedItem.toString().substring(1); // to remove "@"
+        } else {
+            ChatApplication.LOGGER.info("No selected Contact");
+            return null;
+        }
+    }
+
+    public void onActionSend(ActionEvent actionEvent) throws IOException {
+            String selectedContact = getSelectedContactLogin();
+            if (selectedContact != null) {
+                Message message = new Message(selectedContact ,messageTextField.getText());
+                ChatApplication.LOGGER.info("Sending message : " + message);
+            } else {
+                ChatApplication.LOGGER.info("Cannot send message : No contact selected !");
+            }
+    }
+
+    void handleContactSelection(Contact contactSelected) {
+        if (contactSelected != null) {
+            ChatApplication.LOGGER.info("Clic sur " + contactSelected);
+            Post welcome = new Post("System", contactSelected.getLogin(),
+                    "Bienvenu dans la discussion avec " + contactSelected.getLogin());
+            postsObservableList.add(welcome);
+            postListView.refresh();
+
+        }
+    }
+
 
 }

@@ -5,6 +5,7 @@ module rtgre.chat {
     requires java.desktop;
     requires net.synedra.validatorfx;
     requires javafx.swing;
+    requires org.json;
 
 
     opens rtgre.chat to javafx.fxml;

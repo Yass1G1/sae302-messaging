@@ -21,7 +21,7 @@
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
 
-<VBox alignment="TOP_CENTER" minHeight="400.0" minWidth="600.0" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="rtgre.chat.ChatController">
+<VBox alignment="TOP_CENTER" minHeight="400.0" minWidth="600.0" xmlns="http://javafx.com/javafx/23.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="rtgre.chat.ChatController">
     <children>
         <MenuBar minHeight="-Infinity" minWidth="-Infinity" VBox.vgrow="NEVER">
             <menus>
@@ -100,7 +100,7 @@
             <children>
                 <Label text="Message :" HBox.hgrow="NEVER" />
                 <TextField fx:id="messageTextField" maxWidth="1.7976931348623157E308" prefWidth="234.0" HBox.hgrow="ALWAYS" />
-                <Button fx:id="sendButton" alignment="CENTER_RIGHT" mnemonicParsing="false" text="Send" HBox.hgrow="ALWAYS" />
+                <Button fx:id="sendButton" alignment="CENTER_RIGHT" mnemonicParsing="false" onAction="#onActionSend" text="Send" HBox.hgrow="ALWAYS" />
             </children>
          <VBox.margin>
             <Insets bottom="5.0" left="5.0" right="5.0" top="5.0" />
