@@ -6,6 +6,7 @@ import javafx.collections.ObservableList;
 import javafx.embed.swing.SwingFXUtils;
 import javafx.event.ActionEvent;
 import javafx.event.Event;
+import javafx.event.EventHandler;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.*;
@@ -17,10 +18,8 @@ import net.synedra.validatorfx.Check;
 import net.synedra.validatorfx.Validator;
 import rtgre.chat.graphisme.ContactListViewCell;
 import rtgre.chat.graphisme.PostListViewCell;
-import rtgre.modeles.Contact;
-import rtgre.modeles.ContactMap;
-import rtgre.modeles.Message;
-import rtgre.modeles.Post;
+import rtgre.chat.net.ChatClient;
+import rtgre.modeles.*;
 
 import java.io.File;
 import java.io.IOException;
@@ -28,6 +27,7 @@ import java.net.URL;
 import java.util.Date;
 import java.util.Objects;
 import java.util.ResourceBundle;
+import java.util.Vector;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -58,6 +58,8 @@ public class ChatController implements Initializable {
     private Validator validatorLogin = new Validator();
     private Contact contact;
     private ContactMap contactMap = new ContactMap();
+
+    private ChatClient client = null;
 
     public ContactMap getContactsMap() {
         return contactMap;
@@ -130,7 +132,7 @@ public class ChatController implements Initializable {
         // ### TEMPORARY MODIFICATION ###
         ChatApplication.LOGGER.info("Liste contacts : " + getContactsMap());
         loginTextField.setText("riri");
-        connectionButton.fire();
+        //connectionButton.fire();
         //getSelectedContactLogin();
         // ### TEMPORARY MODIFICATION ###
 
@@ -178,26 +180,90 @@ public class ChatController implements Initializable {
         return contact;
     }
 
-    public void handleConnection(ActionEvent actionEvent) {
+    private final Pattern hostPortPattern = Pattern.compile("^([-.a-zA-Z0-9]+)(?::([0-9]{1,5}))?$");
+
+    public void handleConnection(ActionEvent actionEvent) throws IOException {
+        // avatar retrieving
         java.awt.Image avt = SwingFXUtils.fromFXImage(this.avatarImageView.getImage(), null);
-        this.contact = new Contact(loginTextField.getText(), avt);
-        if (!(contactMap.containsKey(this.contact.getLogin()))) {
-            contactMap.add(this.contact);
-            ChatApplication.LOGGER.info("Contact crée : " + this.contact);
+
+        if (connectionButton.isSelected()) {
+            // ip:port retrieving
+            Matcher matcher = hostPortPattern.matcher(hostComboBox.getValue());
+            String host = "";
+            if (matcher.matches()) { // MOST IMPORTANT THING IN 2025 (otherwise no-sense crash)
+                host = matcher.group(1);
+            } else {
+                ChatApplication.LOGGER.info("No Combo ip:port found :(");
+            }
+            int port = (matcher.group(2) != null) ? Integer.parseInt(matcher.group(2)) : 2024;
+
+            // verify connection status
+            if (initConnection(host, port, null)) {
+                clearLists();
+            } else { // error : cannot connect
+                ChatApplication.LOGGER.info("Cannot connect to remote host");
+                Alert alert = new Alert(Alert.AlertType.ERROR);
+                alert.setTitle("Erreur !");
+                alert.setHeaderText(null);
+                alert.setContentText("La connnexion n'a pas pu être effectué");
+                alert.showAndWait();
+            }
+
+            // create current user contact
+            this.contact = new Contact(loginTextField.getText(), avt);
+            // duplicate contact verification
+            if (!(contactMap.containsKey(this.contact.getLogin()))) {
+                contactMap.add(this.contact);
+                ChatApplication.LOGGER.info("Contact crée : " + this.contact);
+            } else {
+                ChatApplication.LOGGER.info("Contact " + this.contact + " déjà existant !");
+            }
+            this.contact.setConnected(true);
+
+            statusLabel.setText("Connected to " + loginTextField.getText() + "@" + host + ":" + port);
+
+            // handle "no-modification policy" once connected
+            loginTextField.setDisable(true);
+            avatarImageView.setDisable(true);
+
+            messageTextField.setDisable(false);
+            sendButton.setDisable(false);
+
+            connectionButton.setText("Déconnexion");
         } else {
-            ChatApplication.LOGGER.info("Contact " + this.contact + " déjà existant !");
+            clearLists();
+            client.close();
+            this.contact.setConnected(false);
+
+            statusLabel.setText("Not connected");
+
+            loginTextField.setDisable(false);
+            avatarImageView.setDisable(false);
+
+            messageTextField.setDisable(true);
+            sendButton.setDisable(true);
+
+            connectionButton.setText("Connexion");
         }
 
-        // handle no-modification policy once connected
-        loginTextField.setDisable(true);
-        avatarImageView.setDisable(true);
-
-        messageTextField.setDisable(false);
-        sendButton.setDisable(false);
-
-        connectionButton.setText("Déconnexion");
 
 
+    }
+
+    private boolean initConnection(String host, int port, ChatController listener) throws IOException {
+        // instance new ChatClient with ip:port
+        client = new ChatClient(host, port, null);
+
+        return client.isConnected();
+    }
+
+
+    private void clearLists() {
+        contactsObservableList.clear();
+        postsObservableList.clear();
+        contactMap.clear();
+        postListView.refresh();
+        contactsListView.refresh();
     }
 
     public void handleAvatarChange(Event event) {

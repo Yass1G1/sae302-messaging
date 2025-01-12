@@ -1,0 +1,174 @@
+package rtgre.server;
+
+import java.io.*;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.util.Vector;
+import java.util.logging.Logger;
+
+/**
+ * Programme serveur qui renvoie les chaines de caractères lues jusqu'à recevoir le message "fin"
+ */
+public class ChatServer {
+
+    private static final Logger LOGGER = Logger.getLogger(ChatServer.class.getCanonicalName());
+    private Vector<ChatClientHandler> clientList;
+
+    /**
+     * Socket passif en écoute
+     */
+    private ServerSocket passiveSock;
+
+    public static void main(String[] args) throws IOException {
+        ChatServer server = new ChatServer(2024);
+        server.acceptClients();
+    }
+
+    public ChatServer(int port) throws IOException {
+        passiveSock = new ServerSocket(port);
+        LOGGER.info("Serveur en écoute " + passiveSock);
+        clientList = new Vector<>();
+    }
+
+    /**
+     * Boucle d'attente des clients
+     */
+    public void acceptClients() {
+        int clientCounter = 1;
+        while (true) {
+            try {
+                LOGGER.info("Attente du client n°%02d".formatted(clientCounter));
+                Socket sock = passiveSock.accept();
+                LOGGER.info("[%s:%d] Connexion établie (client n°%02d)"
+                        .formatted(sock.getInetAddress().getHostAddress(), sock.getPort(), clientCounter));
+                handleNewClient(sock);
+            } catch (IOException e) {
+                LOGGER.severe(e.toString());
+            }
+            clientCounter++;
+        }
+    }
+
+    /**
+     * Prise en charge d'un nouveau client
+     *
+     * @param sock socket connecté au client
+     * @throws IOException
+     */
+    private void handleNewClient(Socket sock) throws IOException {
+        ChatClientHandler client = new ChatClientHandler(sock);
+        client.echoLoop();
+        this.clientList.add(client);
+        LOGGER.fine("Ajout du client [%s] dans la liste (%d clients connectés)"
+                .formatted(client.getIpPort(), clientList.size()));
+    }
+
+    /**
+     * Retire {@code client} de la liste des clients connectés {@link #clientList}
+     * @param client client à retirer de la liste {@link #clientList}
+     */
+    public void removeClient(ChatClientHandler client) {
+        this.clientList.remove(client);
+        LOGGER.fine("Client [%s] retiré de la liste (%d clients connectés)"
+                .formatted(client.getIpPort(), clientList.size()));
+    }
+
+    public ServerSocket getPassiveSocket() {
+        return passiveSock;
+    }
+
+    public Vector<ChatClientHandler> getClientList() {
+        return clientList;
+    }
+
+    public void close() throws IOException {
+        passiveSock.close();
+    }
+
+    /**
+     * Gestion du dialogue avec un client TCP
+     */
+    public class ChatClientHandler {
+
+        private static final Logger LOGGER = Logger.getLogger(ChatServer.class.getCanonicalName());
+
+        public static final String END_MESSAGE = "fin";
+        /**
+         * Socket connecté au client
+         */
+        private Socket sock;
+        /**
+         * Flux de caractères en sortie
+         */
+        private PrintStream out;
+        /**
+         * Flux de caractères en entrée
+         */
+        private BufferedReader in;
+        /**
+         * Chaine de caractères "ip:port" du client
+         */
+        private String ipPort;
+
+        /**
+         * Initialise les attributs {@link #sock} (socket connecté au client),
+         * {@link #out} (flux de caractères UTF-8 en sortie) et
+         * {@link #in} (flux de caractères UTF-8 en entrée).
+         *
+         * @param sock socket connecté au client
+         * @throws IOException
+         */
+        public ChatClientHandler(Socket sock) throws IOException {
+            this.ipPort = "%s:%d".formatted(sock.getInetAddress().getHostAddress(), sock.getPort());
+            this.sock = sock;
+            OutputStream os = sock.getOutputStream();
+            InputStream is = sock.getInputStream();
+            out = new PrintStream(os, true, StandardCharsets.UTF_8);
+            in = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8), 2048);
+        }
+
+        public String getIpPort() {
+            return ipPort;
+        }
+
+        public void send(String message) throws IOException {
+            LOGGER.finest("send: %s".formatted(message));
+            out.println(message);
+            if (out.checkError()) {
+                throw new IOException("Output stream error");
+            }
+        }
+
+        public String receive() throws IOException {
+            String message = in.readLine();
+            LOGGER.finest("receive: %s".formatted(message));
+            if (message == null) {
+                throw new IOException("End of the stream has been reached");
+            }
+            return message;
+        }
+
+        /**
+         * Boucle écho : renvoie tous les messages reçus.
+         */
+        public void echoLoop() throws IOException {
+            try {
+                String message = null;
+                while (!END_MESSAGE.equals(message)) {
+                    message = this.receive();
+                    LOGGER.info("[%s] Réception de : %s".formatted(ipPort, message));
+                    LOGGER.info("[%s] Envoi de : %s".formatted( ipPort, message));
+                    send(message);
+                }
+            } catch (IOException e) {
+                LOGGER.severe("[%s] %s".formatted(ipPort, e));
+            }
+            sock.close();
+        }
+
+        public void close() {
+            removeClient(this);
+        }
+    }
+}
