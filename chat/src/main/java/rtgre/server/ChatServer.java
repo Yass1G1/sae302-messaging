@@ -1,5 +1,11 @@
 package rtgre.server;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+import rtgre.modeles.Contact;
+import rtgre.modeles.ContactMap;
+import rtgre.modeles.Event;
+
 import java.io.*;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -15,6 +21,10 @@ public class ChatServer {
     private static final Logger LOGGER = Logger.getLogger(ChatServer.class.getCanonicalName());
     private Vector<ChatClientHandler> clientList;
 
+    private ContactMap contactMap;
+    public ContactMap getContactMap() {
+        return contactMap;
+    }
     /**
      * Socket passif en écoute
      */
@@ -29,6 +39,7 @@ public class ChatServer {
         passiveSock = new ServerSocket(port);
         LOGGER.info("Serveur en écoute " + passiveSock);
         clientList = new Vector<>();
+        contactMap.loadDefaultContacts();
     }
 
     /**
@@ -165,6 +176,39 @@ public class ChatServer {
                 LOGGER.severe("[%s] %s".formatted(ipPort, e));
             }
             sock.close();
+        }
+
+        public void eventReceiveLoop() throws IOException {
+            // try {
+            //    String message = null;
+            //} catch (IOException e) {
+            //    LOGGER.severe("[%s] %s".formatted(ipPort, e));
+            //}
+        }
+
+        public boolean handleEvent(String jsonEvent) throws JSONException, IllegalStateException {
+            if (jsonEvent.equals(Event.AUTH)) {
+                Event event = Event.fromJson(jsonEvent);
+                JSONObject content =  event.getContent();
+                doLogin(content);
+                return true;
+            }
+            return false;
+        }
+
+        public void doLogin(JSONObject content) throws IllegalStateException, JSONException {
+            JSONObject loginJson = content.getJSONObject("content");
+            String login = loginJson.getString("login");
+            if (login.isEmpty()) { // no login passed in JSON event
+                throw new JSONException("No login given !");
+            } else if (getContactMap().containsKey(login)) { // login already present in ContactMap
+                throw new IllegalStateException("Login not authorized or already connected !");
+            } else { // modify connected state by replacing the whole contact
+                Contact old = contactMap.get(login);
+                Contact newest = new Contact(login, old.getAvatar());
+                newest.setConnected(true);
+                contactMap.replace(login, old, newest);
+            }
         }
 
         public void close() {

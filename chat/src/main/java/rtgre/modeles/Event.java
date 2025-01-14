@@ -1,0 +1,61 @@
+package rtgre.modeles;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+public class Event {
+
+    public static final String AUTH = "AUTH";
+    public static final String QUIT = "QUIT";
+    public static final String MESG = "MESG";
+    public static final String JOIN = "JOIN";
+    public static final String POST = "POST";
+    public static final String CONT = "CONT";
+    public static final String LIST_CONTACTS = "LSTC";
+    public static final String LIST_POSTS = "LSTP";
+    public static final String SYSTEM = "SYST";
+
+    private final String type;
+    private final JSONObject content;
+
+    public Event(String type, JSONObject content) {
+        this.type = type;
+        this.content = content;
+    }
+
+    public JSONObject getContent() {
+        return content;
+    }
+
+    public String getType() {
+        return type;
+    }
+
+    @Override
+    public String toString() {
+        return "Event{" +
+                "type=" + type +
+                ", content=" + content +
+                '}';
+    }
+
+    public JSONObject toJsonObject() {
+        JSONObject obj = new JSONObject();
+        obj.put("type", type);
+        obj.put("content", content);
+        return obj;
+    }
+
+    public String toJson() {
+        return toJsonObject().toString();
+    }
+
+    public static Event fromJson(String json) throws JSONException {
+        JSONObject obj = new JSONObject(json); // put in JSONObject first
+        String type = obj.getString("type"); // retreive type from it
+        JSONObject content = obj.getJSONObject("content"); // retrieve content
+        return new Event(type, content);
+    }
+
+
+}
