@@ -1,9 +1,14 @@
 package rtgre.chat.net;
 
+import org.json.JSONObject;
 import rtgre.chat.ChatApplication;
 import rtgre.chat.ChatController;
+import rtgre.modeles.Contact;
+import rtgre.modeles.Event;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.util.logging.Logger;
 
 import static rtgre.chat.ChatApplication.LOGGER;
@@ -38,6 +43,36 @@ public class ChatClient extends ClientTCP {
             connected = false;
         }
         close();
+    }
+
+    /**
+     * Envoi un évènement sous la forme sérialisée en JSON
+     *
+     * @param event évènement sous la forme d'un objet "Event"
+     */
+
+    public void sendEvent(Event event) {
+        try {
+            String eventString = event.toString();
+            LOGGER.info(BLUE + "Envoi: " + eventString + RST);
+            this.send(eventString);
+        }
+        catch (IOException e) {
+            LOGGER.severe(e.toString());
+        }
+    }
+
+    /**
+     * Envoi une demande d'authentification au serveur
+     *
+     * @param contact information du client à connecter
+     */
+
+    public void sendAuthEvent(Contact contact) {
+        JSONObject content = new JSONObject();
+        content.put("login", contact.getLogin());
+        Event authEvent = new Event(Event.AUTH, content);
+        sendEvent(authEvent);
     }
 
     public Logger getLogger() {

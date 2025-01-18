@@ -3,6 +3,7 @@ package rtgre.chat.net;
 import rtgre.chat.ChatApplication;
 
 import java.io.*;
+import java.net.ConnectException;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.logging.Logger;
@@ -69,26 +70,66 @@ public class ClientTCP {
      * @throws IOException
      */
     public ClientTCP(String host, int port) throws IOException {
-        LOGGER.info("Connexion à [%s:%d]%n".formatted(host, port));
-        sock = new Socket(host, port);
-        ipPort = "%s:%d".formatted(sock.getLocalAddress().getHostAddress(), sock.getLocalPort());
-        LOGGER.info("[%s] Connexion établie vers [%s:%d]".formatted(ipPort, host, port));
+        System.out.printf("Connexion à [%s:%d]%n", host, port);
+        try {
+            sock = new Socket(host, port);
+            ipPort = "%s:%d".formatted(sock.getLocalAddress().getHostAddress(), sock.getLocalPort());
+            LOGGER.info("[%s] Connexion établie vers [%s:%d]".formatted(ipPort, host, port));
+
+            LOGGER.fine("[%s] Recuperation des flux d'octets en entree et sortie".formatted(ipPort));
+            OutputStream os = sock.getOutputStream();
+            InputStream is = sock.getInputStream();
+            LOGGER.fine("[%s] Conversion flux d'octets en flux de caractères UTF-8".formatted(ipPort));
+            out = new PrintStream(os, true, StandardCharsets.UTF_8);
+            in = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8), 2048);
+
+            connected = true;
+        } catch (ConnectException e) {
+            LOGGER.severe("Server not found or connection refused");
+            LOGGER.severe("Cannot instance new socket");
+        }
+
+    }
+
+    /**
+     * Quand {@code connected} passe à <code>false</code>, on termine les boucles d'émission et de réception
+     */
+    /*...*/
+    public void sendLoop() {
+        System.out.println(BLUE + "Boucle d'envoi de messages..." + RST);
+        BufferedReader stdIn = new BufferedReader(new InputStreamReader(System.in));
         connected = true;
+        try {
+            while (connected) {
+                System.out.println(BLUE + "Votre message (\"fin\" pour terminer) : " + RST);
+                String message = stdIn.readLine();
+                if (message == null) { // fin du flux stdIn
+                    message = END_MESSAGE;
+                }
+                System.out.println(BLUE + "Envoi: " + message + RST);
+                this.send(message);
+                if (END_MESSAGE.equals(message)) {
+                    connected = false;
+                }
+            }
+        } catch (IOException e) {
+            LOGGER.severe(e.toString());
+            connected = false;
+        }
+    }
 
-        LOGGER.fine("[%s] Recuperation des flux d'octets en entree et sortie".formatted(ipPort));
-        OutputStream os = sock.getOutputStream();
-        InputStream is = sock.getInputStream();
-        LOGGER.fine("[%s] Conversion flux d'octets en flux de caractères UTF-8".formatted(ipPort));
-        out = new PrintStream(os, true, StandardCharsets.UTF_8);
-        in = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8), 2048);
-
-        // because main is not called, start thread when instancing ClientTCP
-        Thread receive = new Thread(this::receiveLoop);
-        Thread send = new Thread(this::sendLoop);
-        receive.setDaemon(true);
-        send.setDaemon(true);
-        send.start();
-        receive.start();
+    public void receiveLoop() {
+        System.out.println(RED + "Boucle de réception de messages..." + RST);
+        connected = true;
+        try {
+            while (connected) {
+                String message = this.receive();
+                System.out.println(RED + "Réception: " + message + RST);
+            }
+        } catch (IOException e) {
+            LOGGER.severe("[%s] %s".formatted(ipPort, e));
+            connected = false;
+        }
     }
 
     /**
@@ -130,43 +171,6 @@ public class ClientTCP {
             connected = false;
         } catch (IOException e) {
             LOGGER.finest("[%s] %s".formatted(ipPort, e));
-        }
-    }
-
-    public void sendLoop() {
-        System.out.println(BLUE + "Boucle d'envoi de messages..." + RST);
-        BufferedReader stdIn = new BufferedReader(new InputStreamReader(System.in));
-        connected = true;
-        try {
-            while (connected) {
-                System.out.println(BLUE + "Votre message (\"fin\" pour terminer) : " + RST);
-                String message = stdIn.readLine();
-                if (message == null) { // fin du flux stdIn
-                    message = END_MESSAGE;
-                }
-                System.out.println(BLUE + "Envoi: " + message + RST);
-                this.send(message);
-                if (END_MESSAGE.equals(message)) {
-                    connected = false;
-                }
-            }
-        } catch (IOException e) {
-            LOGGER.severe(e.toString());
-            connected = false;
-        }
-    }
-
-    public void receiveLoop() {
-        LOGGER.info("Boucle de réception de messages...");
-        connected = true;
-        try {
-            while (connected) {
-                String message = this.receive();
-                LOGGER.info("Réception: " + message);
-            }
-        } catch (IOException e) {
-            LOGGER.severe("[%s] %s".formatted(ipPort, e));
-            connected = false;
         }
     }
 }

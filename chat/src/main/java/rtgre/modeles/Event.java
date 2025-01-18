@@ -24,11 +24,11 @@ public class Event {
     }
 
     public JSONObject getContent() {
-        return content;
+        return this.content;
     }
 
     public String getType() {
-        return type;
+        return this.type;
     }
 
     @Override

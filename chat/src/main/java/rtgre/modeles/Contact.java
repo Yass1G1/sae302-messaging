@@ -38,7 +38,7 @@ public class Contact {
         return this.avatar;
     }
     public boolean isConnected() {
-        return connected;
+        return this.connected;
     }
 
     @Override

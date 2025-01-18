@@ -40,7 +40,7 @@ public class ChatController implements Initializable {
     public ToggleButton connectionButton;
     public ImageView avatarImageView;
     public SplitPane exchangeSplitPane;
-    public ListView postListView;
+    public ListView postsListView;
     public ListView roomsListView;
     public ListView contactsListView;
     public TextField messageTextField;
@@ -107,27 +107,12 @@ public class ChatController implements Initializable {
         avatarImageView.setOnMouseClicked(this::handleAvatarChange);
 
         contactsListView.setItems(contactsObservableList);
-        postListView.setItems(postsObservableList);
+        postsListView.setItems(postsObservableList);
 
-        Contact riri = new Contact(
-                "riri",
-                false,
-                new File(Objects.requireNonNull(getClass().getResource("banque_avatars.png")).getFile()
-                ));
-        Contact fifi = new Contact(
-                "fifi",
-                false,
-                new File(Objects.requireNonNull(getClass().getResource("banque_avatars.png")).getFile()
-                ));
-
-        contactsObservableList.add(riri);
-        contactsObservableList.add(fifi);
+        initContactListView();
 
         contactsListView.setCellFactory(contactListView -> new ContactListViewCell());
-        postListView.setCellFactory(postListView -> new PostListViewCell(this));
-
-        contactMap.add(riri);
-        contactMap.add(fifi);
+        postsListView.setCellFactory(postListView -> new PostListViewCell(this));
 
         // ### TEMPORARY MODIFICATION ###
         ChatApplication.LOGGER.info("Liste contacts : " + getContactsMap());
@@ -138,10 +123,29 @@ public class ChatController implements Initializable {
 
         contactsListView.getSelectionModel().selectedItemProperty().addListener(
                 (observableValue, previous, selected) -> handleContactSelection((Contact) selected));
+
     }
 
     public void run() throws InterruptedException { // Méthode qui permet d'utiliser start
         datetimeLoop();
+    }
+
+    public void initContactListView() {
+        Contact riri = new Contact(
+                "riri",
+                false,
+                new File(Objects.requireNonNull(getClass().getResource("banque_avatars.png")).getFile()
+                ));
+        Contact fifi = new Contact(
+                "fifi",
+                true,
+                new File(Objects.requireNonNull(getClass().getResource("banque_avatars.png")).getFile()
+                ));
+        contactMap.add(riri);
+        contactMap.add(fifi);
+
+        contactsObservableList.add(riri);
+        contactsObservableList.add(fifi);
     }
 
     public void datetimeLoop() throws InterruptedException {
@@ -198,56 +202,74 @@ public class ChatController implements Initializable {
             int port = (matcher.group(2) != null) ? Integer.parseInt(matcher.group(2)) : 2024;
 
             // verify connection status
-            if (initConnection(host, port, null)) {
+            if (initConnection(host, port, null)) { // if connected
                 clearLists();
+
+                // create current user contact
+                this.contact = new Contact(loginTextField.getText(), avt);
+
+                // duplicate contact verification
+                if (!(contactMap.containsKey(this.contact.getLogin()))) {
+                    contactMap.add(this.contact);
+                    initContactListView();
+                    ChatApplication.LOGGER.info("Contact crée : " + this.contact);
+                } else {
+                    ChatApplication.LOGGER.info("Contact " + this.contact + " déjà existant !");
+                }
+                this.contact.setConnected(true);
+
+                client.sendAuthEvent(this.contact);
+
+                statusLabel.setText("Connected to " + loginTextField.getText() + "@" + host + ":" + port);
+
+                // handle "no-modification policy" once connected
+                loginTextField.setDisable(true);
+                avatarImageView.setDisable(true);
+
+                messageTextField.setDisable(false);
+                sendButton.setDisable(false);
+
+                connectionButton.setText("Déconnexion");
+
             } else { // error : cannot connect
                 ChatApplication.LOGGER.info("Cannot connect to remote host");
+                // Alert pop-up
                 Alert alert = new Alert(Alert.AlertType.ERROR);
                 alert.setTitle("Erreur !");
                 alert.setHeaderText(null);
                 alert.setContentText("La connnexion n'a pas pu être effectué");
                 alert.showAndWait();
+                offlineSetup();
             }
 
-            // create current user contact
-            this.contact = new Contact(loginTextField.getText(), avt);
-            // duplicate contact verification
-            if (!(contactMap.containsKey(this.contact.getLogin()))) {
-                contactMap.add(this.contact);
-                ChatApplication.LOGGER.info("Contact crée : " + this.contact);
-            } else {
-                ChatApplication.LOGGER.info("Contact " + this.contact + " déjà existant !");
-            }
-            this.contact.setConnected(true);
-
-            statusLabel.setText("Connected to " + loginTextField.getText() + "@" + host + ":" + port);
-
-            // handle "no-modification policy" once connected
-            loginTextField.setDisable(true);
-            avatarImageView.setDisable(true);
-
-            messageTextField.setDisable(false);
-            sendButton.setDisable(false);
-
-            connectionButton.setText("Déconnexion");
         } else {
-            clearLists();
-            client.close();
+            offlineSetup();
+        }
+    }
+
+    /*
+        Set interface element as should when offline state
+     */
+    public void offlineSetup() {
+        clearLists();
+        connectionButton.arm();
+        connectionButton.disarm();
+        try {
             this.contact.setConnected(false);
-
-            statusLabel.setText("Not connected");
-
-            loginTextField.setDisable(false);
-            avatarImageView.setDisable(false);
-
-            messageTextField.setDisable(true);
-            sendButton.setDisable(true);
-
-            connectionButton.setText("Connexion");
+            this.client.close();
+        } catch (NullPointerException e) {
+            ChatApplication.LOGGER.info("Cannot close connection : No one is logged !");
         }
 
+        statusLabel.setText("Not connected");
 
+        loginTextField.setDisable(false);
+        avatarImageView.setDisable(false);
 
+        messageTextField.setDisable(true);
+        sendButton.setDisable(true);
+
+        connectionButton.setText("Connexion");
     }
 
     private boolean initConnection(String host, int port, ChatController listener) throws IOException {
@@ -262,7 +284,7 @@ public class ChatController implements Initializable {
         contactsObservableList.clear();
         postsObservableList.clear();
         contactMap.clear();
-        postListView.refresh();
+        postsListView.refresh();
         contactsListView.refresh();
     }
 
@@ -281,6 +303,9 @@ public class ChatController implements Initializable {
     }
 
     public String getSelectedContactLogin() throws IOException {
+        contactsListView.refresh();
+        // ChatApplication.LOGGER.info("contactsListView" + contactsListView.getItems());
+        // ChatApplication.LOGGER.info("contactObservable" + contactsObservableList);
         Object selectedItem = contactsListView.getSelectionModel().getSelectedItem();
         if (selectedItem != null) {
             ChatApplication.LOGGER.info("Selected contact : " + selectedItem);
@@ -292,10 +317,14 @@ public class ChatController implements Initializable {
     }
 
     public void onActionSend(ActionEvent actionEvent) throws IOException {
-            String selectedContact = getSelectedContactLogin();
-            if (selectedContact != null) {
-                Message message = new Message(selectedContact ,messageTextField.getText());
+            String contactSelected = getSelectedContactLogin();
+            if (contactSelected != null) {
+                Message message = new Message(contactSelected, messageTextField.getText());
                 ChatApplication.LOGGER.info("Sending message : " + message);
+                Post newPost = new Post(this.contact.getLogin(), contactSelected,
+                        message.getBody());
+                postsObservableList.add(newPost);
+                postsListView.refresh();
             } else {
                 ChatApplication.LOGGER.info("Cannot send message : No contact selected !");
             }
@@ -303,11 +332,12 @@ public class ChatController implements Initializable {
 
     void handleContactSelection(Contact contactSelected) {
         if (contactSelected != null) {
+            postsObservableList.clear();
             ChatApplication.LOGGER.info("Clic sur " + contactSelected);
             Post welcome = new Post("System", contactSelected.getLogin(),
                     "Bienvenu dans la discussion avec " + contactSelected.getLogin());
             postsObservableList.add(welcome);
-            postListView.refresh();
+            postsListView.refresh();
 
         }
     }
