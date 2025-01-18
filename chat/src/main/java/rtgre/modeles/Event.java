@@ -33,10 +33,8 @@ public class Event {
 
     @Override
     public String toString() {
-        return "Event{" +
-                "type=" + type +
-                ", content=" + content +
-                '}';
+        return "{type:" + type +
+                ",content:" + content + "}";
     }
 
     public JSONObject toJsonObject() {

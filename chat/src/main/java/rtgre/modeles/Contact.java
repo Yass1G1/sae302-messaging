@@ -1,5 +1,6 @@
 package rtgre.modeles;
 import javafx.embed.swing.SwingFXUtils;
+import org.json.JSONObject;
 import rtgre.chat.ChatApplication;
 
 import javax.imageio.ImageIO;
@@ -70,11 +71,20 @@ public class Contact {
      * @throws IOException Si le fichier contenant les 9 avatars n'est pas lisible
      */
     public static BufferedImage avatarFromLogin(File fichier, String login) throws IOException {
-        BufferedImage img = ImageIO.read(fichier);
-        int width = img.getWidth() / 9;
-        int height = img.getHeight();
-        int n = Integer.remainderUnsigned(login.hashCode(), 9);
-        return img.getSubimage(n*width, 0, width, height);
+        try {
+            if (!(fichier == null)) {
+                BufferedImage img = ImageIO.read(fichier);
+                int width = img.getWidth() / 9;
+                int height = img.getHeight();
+                int n = Integer.remainderUnsigned(login.hashCode(), 9);
+                return img.getSubimage(n*width, 0, width, height);
+            } else {
+                throw new IOException("File " + fichier + " doesn't exists");
+            }
+        } catch (IOException e) {
+            ChatApplication.LOGGER.info(login + " Error while parsing avatar file");
+            throw new IOException(e);
+        }
     }
 
     public void setAvatarFromFile(File f) {
@@ -83,5 +93,44 @@ public class Contact {
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
+    }
+
+    /**
+     * Renvoi l'objet JSON représentant un contact
+     * @return jsonContact l'objet json associé au contact
+     */
+    public JSONObject toJsonObject() {
+        JSONObject obj = new JSONObject();
+        obj.put("login", this.login);
+        obj.put("connected", this.connected);
+        // obj.put("avatar", this.avatar);
+        return obj;
+    }
+
+    /**
+     * Renvoi la chaine de caractère sérialisant l'objet JSON représentant du contact
+     * @return le contact JSON sérialisé sous forme de chaine de caractère
+     */
+    public String toJson() {
+        JSONObject obj = toJsonObject();
+        return "{\"login\":\"" + this.login + "\",\"connected\":" + this.connected + "}";
+    }
+
+    public static Contact fromJSON(JSONObject jsonObject, File banques_avatar) {
+        if (!(jsonObject.has("avatar"))) {
+            return new Contact(
+                    jsonObject.getString("login"),
+                    jsonObject.getBoolean("connected"),
+                    banques_avatar
+            );
+        } else {
+            Contact contact = new Contact(
+                    jsonObject.getString("login"),
+                    (Image) jsonObject.get("avatar")
+            );
+            contact.setConnected(jsonObject.getBoolean("connected"));
+            return contact;
+        }
+
     }
 }

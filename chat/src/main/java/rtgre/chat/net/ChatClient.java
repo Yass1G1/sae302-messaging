@@ -30,6 +30,9 @@ public class ChatClient extends ClientTCP {
         this.listener = listener;
     }
 
+    /**
+     * Boucle de réception de message
+     */
     public void receiveLoop() {
         LOGGER.info("Boucle de réception de messages...");
         connected = true;
@@ -50,7 +53,6 @@ public class ChatClient extends ClientTCP {
      *
      * @param event évènement sous la forme d'un objet "Event"
      */
-
     public void sendEvent(Event event) {
         try {
             String eventString = event.toString();
@@ -67,7 +69,6 @@ public class ChatClient extends ClientTCP {
      *
      * @param contact information du client à connecter
      */
-
     public void sendAuthEvent(Contact contact) {
         JSONObject content = new JSONObject();
         content.put("login", contact.getLogin());
@@ -75,6 +76,10 @@ public class ChatClient extends ClientTCP {
         sendEvent(authEvent);
     }
 
+    /**
+     * Retourne l'objet de journalisation
+     * @return LOGGER l'objet de journalisation
+     */
     public Logger getLogger() {
         return LOGGER;
     }
