@@ -267,13 +267,17 @@ public class ChatServer {
                 throw new JSONException("No login given !");
             }
             else if (!(contactMap.containsKey(login)) || contactMap.get(login).isConnected()) { // login already present in ContactMap
+                // sendEventToAllContacts(new Event("SHUT", null));
                 throw new IllegalStateException("Login not authorized or already connected !");
             }
             else { // modify connected state by replacing whole contact
-                Contact old = contactMap.get(login);
-                Contact newest = new Contact(login, old.getAvatar());
-                newest.setConnected(true);
-                contactMap.replace(login, old, newest);
+                contactMap.get(login).setConnected(true);
+                // Contact old = contactMap.get(login);
+                // Contact newest = new Contact(login, old.getAvatar());
+                // newest.setConnected(true);
+                // contactMap.replace(login, old, newest);
+
+                sendEventToAllContacts(new Event(Event.CONT, contactMap.get(login).toJsonObject()));
             }
         }
 

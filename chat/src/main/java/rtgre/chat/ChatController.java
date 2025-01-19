@@ -5,13 +5,12 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.embed.swing.SwingFXUtils;
 import javafx.event.ActionEvent;
-import javafx.event.Event;
-import javafx.event.EventHandler;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.*;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.GridPane;
 import javafx.stage.FileChooser;
 import net.synedra.validatorfx.Check;
@@ -27,7 +26,6 @@ import java.net.URL;
 import java.util.Date;
 import java.util.Objects;
 import java.util.ResourceBundle;
-import java.util.Vector;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -40,7 +38,7 @@ public class ChatController implements Initializable {
     public ToggleButton connectionButton;
     public ImageView avatarImageView;
     public SplitPane exchangeSplitPane;
-    public ListView postsListView;
+    public ListView<Post> postsListView;
     public ListView roomsListView;
     public ListView contactsListView;
     public TextField messageTextField;
@@ -202,7 +200,7 @@ public class ChatController implements Initializable {
             int port = (matcher.group(2) != null) ? Integer.parseInt(matcher.group(2)) : 2024;
 
             // verify connection status
-            if (initConnection(host, port, null)) { // if connected
+            if (initConnection(host, port, this)) { // if connected
                 clearLists();
 
                 // create current user contact
@@ -219,6 +217,9 @@ public class ChatController implements Initializable {
                 this.contact.setConnected(true);
 
                 client.sendAuthEvent(this.contact);
+                Thread receiveLoop = new Thread(client::receiveLoop) ;
+                //receiveLoop.setDaemon(true);
+                receiveLoop.start();
 
                 statusLabel.setText("Connected to " + loginTextField.getText() + "@" + host + ":" + port);
 
@@ -233,12 +234,7 @@ public class ChatController implements Initializable {
 
             } else { // error : cannot connect
                 ChatApplication.LOGGER.info("Cannot connect to remote host");
-                // Alert pop-up
-                Alert alert = new Alert(Alert.AlertType.ERROR);
-                alert.setTitle("Erreur !");
-                alert.setHeaderText(null);
-                alert.setContentText("La connnexion n'a pas pu être effectué");
-                alert.showAndWait();
+                alertError();
                 offlineSetup();
             }
 
@@ -272,9 +268,18 @@ public class ChatController implements Initializable {
         connectionButton.setText("Connexion");
     }
 
+    public void alertError() {
+        // Alert pop-up
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setTitle("Erreur !");
+        alert.setHeaderText(null);
+        alert.setContentText("La connnexion n'a pas pu être effectué");
+        alert.showAndWait();
+    }
+
     private boolean initConnection(String host, int port, ChatController listener) throws IOException {
         // instance new ChatClient with ip:port
-        client = new ChatClient(host, port, null);
+        client = new ChatClient(host, port, listener);
 
         return client.isConnected();
     }
@@ -288,7 +293,7 @@ public class ChatController implements Initializable {
         contactsListView.refresh();
     }
 
-    public void handleAvatarChange(Event event) {
+    public void handleAvatarChange(javafx.event.Event mouseEvent) {
         FileChooser fileChooser = new FileChooser();
         fileChooser.setTitle("Choisir un avatar");
         fileChooser.getExtensionFilters().addAll(
@@ -325,6 +330,7 @@ public class ChatController implements Initializable {
                         message.getBody());
                 postsObservableList.add(newPost);
                 postsListView.refresh();
+                messageTextField.clear();
             } else {
                 ChatApplication.LOGGER.info("Cannot send message : No contact selected !");
             }
@@ -342,5 +348,29 @@ public class ChatController implements Initializable {
         }
     }
 
+    public void handleEvent(Event event) {
+        String messageType = event.getType(); // Get message type (AUTH, QUIT etc...)
+        if (messageType.equals(Event.CONT)) {
+            handleContEvent(event);
+        } else if (!(messageType.isEmpty())) {
+            ChatApplication.LOGGER.info("Message type : " + messageType);
+        } else {
+            client.close();
+        }
+    }
+
+    public void handleContEvent(Event event) {
+        String login = event.getContent().getString("login");
+        if (contactMap.containsKey(login)) {
+            contactMap.get(login).setConnected(true);
+            ChatApplication.LOGGER.info("Contact : " + contactMap.get(login));
+            contactsListView.refresh();
+        } else {
+            Contact newContact = new Contact(login, true, null);
+            contactMap.put(login, newContact);
+            contactsObservableList.add(newContact);
+            ChatApplication.LOGGER.info("Contact crée: " + newContact);
+        }
+    }
 
 }

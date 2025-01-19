@@ -1,5 +1,6 @@
 package rtgre.chat.net;
 
+import javafx.application.Platform;
 import org.json.JSONObject;
 import rtgre.chat.ChatApplication;
 import rtgre.chat.ChatController;
@@ -33,13 +34,17 @@ public class ChatClient extends ClientTCP {
     /**
      * Boucle de réception de message
      */
+    @Override
     public void receiveLoop() {
         LOGGER.info("Boucle de réception de messages...");
-        connected = true;
+        this.connected = true;
         try {
-            while (connected) {
+            while (this.connected) {
                 String message = this.receive();
                 LOGGER.info("Réception: " + message);
+                if (listener != null) {
+                    Platform.runLater(() -> listener.handleEvent(Event.fromJson(message)));
+                }
             }
         } catch (IOException e) {
             LOGGER.severe("[%s] %s".formatted(ipPort, e));

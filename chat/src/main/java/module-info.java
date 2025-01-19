@@ -10,4 +10,5 @@ module rtgre.chat {
 
     opens rtgre.chat to javafx.fxml;
     exports rtgre.chat;
+    exports rtgre.modeles;
 }
