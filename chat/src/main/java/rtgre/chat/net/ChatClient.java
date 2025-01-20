@@ -49,8 +49,9 @@ public class ChatClient extends ClientTCP {
         } catch (IOException e) {
             LOGGER.severe("[%s] %s".formatted(ipPort, e));
             connected = false;
+        } finally {
+            close();
         }
-        close();
     }
 
     /**
