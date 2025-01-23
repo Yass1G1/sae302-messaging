@@ -209,17 +209,17 @@ public class ChatController implements Initializable {
                 // duplicate contact verification
                 if (!(contactMap.containsKey(this.contact.getLogin()))) {
                     contactMap.add(this.contact);
-                    initContactListView();
+                    // initContactListView();
                     ChatApplication.LOGGER.info("Contact crée : " + this.contact);
                 } else {
                     ChatApplication.LOGGER.info("Contact " + this.contact + " déjà existant !");
                 }
                 this.contact.setConnected(true);
 
-                client.sendAuthEvent(this.contact);
                 Thread receiveLoop = new Thread(client::receiveLoop) ;
-                //receiveLoop.setDaemon(true);
+                // receiveLoop.setDaemon(true);
                 receiveLoop.start();
+                client.sendAuthEvent(this.contact);
 
                 statusLabel.setText("Connected to " + loginTextField.getText() + "@" + host + ":" + port);
 
@@ -352,8 +352,6 @@ public class ChatController implements Initializable {
         String messageType = event.getType(); // Get message type (AUTH, QUIT etc...)
         if (messageType.equals(Event.CONT)) {
             handleContEvent(event);
-        } else if (!(messageType.isEmpty())) {
-            ChatApplication.LOGGER.info("Message type : " + messageType);
         } else {
             client.close();
         }
@@ -361,15 +359,19 @@ public class ChatController implements Initializable {
 
     public void handleContEvent(Event event) {
         String login = event.getContent().getString("login");
-        if (contactMap.containsKey(login)) {
+
+        if (contactMap.containsKey(login)) { // Contact IS already is database
             contactMap.get(login).setConnected(true);
-            ChatApplication.LOGGER.info("Contact : " + contactMap.get(login));
+            ChatApplication.LOGGER.info(contactMap.get(login) + " s\'est connecté !");
             contactsListView.refresh();
-        } else {
-            Contact newContact = new Contact(login, true, null);
-            contactMap.put(login, newContact);
+        }
+        else { // Contact ISN'T in database
+            File banque = new File(Objects.requireNonNull(getClass().getResource("banque_avatars.png")).getFile()
+            );
+            Contact newContact = new Contact(login, true, banque);
+            contactMap.add(newContact);
             contactsObservableList.add(newContact);
-            ChatApplication.LOGGER.info("Contact crée: " + newContact);
+            ChatApplication.LOGGER.info("Contact crée: " + newContact + " est connecté !");
         }
     }
 

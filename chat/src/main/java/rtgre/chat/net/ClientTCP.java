@@ -28,8 +28,8 @@ public class ClientTCP {
         Thread send = new Thread(client::sendLoop);
         receive.setDaemon(true);
         // don't add send.setDaemon(true) otherwise close instantly
-        send.start();
         receive.start();
+        send.start();
     }
 
     /**

@@ -1,5 +1,9 @@
 package rtgre.modeles;
 
+import rtgre.chat.ChatController;
+
+import java.io.File;
+import java.util.Objects;
 import java.util.TreeMap;
 
 public class ContactMap extends TreeMap<String, Contact> {
@@ -9,14 +13,15 @@ public class ContactMap extends TreeMap<String, Contact> {
     }
 
     public void loadDefaultContacts() {
-        this.add(new Contact("mickey", null));
-        this.add(new Contact("minnie", null));
-        this.add(new Contact("dingo", null));
-        this.add(new Contact("riri", null));
-        this.add(new Contact("fifi", null));
-        this.add(new Contact("loulou", null));
-        this.add(new Contact("donald", null));
-        this.add(new Contact("daisy", null));
-        this.add(new Contact("picsou", null));
+        File banque = new File(Objects.requireNonNull(ChatController.class.getResource("banque_avatars.png")).getFile());
+        this.add(new Contact("mickey", false, banque));
+        this.add(new Contact("minnie", false, banque));
+        this.add(new Contact("dingo", false, banque));
+        this.add(new Contact("riri", false, banque));
+        this.add(new Contact("fifi", false, banque));
+        this.add(new Contact("loulou", false, banque));
+        this.add(new Contact("donald", false, banque));
+        this.add(new Contact("daisy", false, banque));
+        this.add(new Contact("picsou", false, banque));
     }
 }

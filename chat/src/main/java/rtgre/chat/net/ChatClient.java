@@ -37,20 +37,21 @@ public class ChatClient extends ClientTCP {
     @Override
     public void receiveLoop() {
         LOGGER.info("Boucle de réception de messages...");
-        this.connected = true;
         try {
             while (this.connected) {
                 String message = this.receive();
                 LOGGER.info("Réception: " + message);
-                if (listener != null) {
+                if (END_MESSAGE.equals(message)) {
+                    break;
+                } else if (message.startsWith("{") && listener != null) {
                     Platform.runLater(() -> listener.handleEvent(Event.fromJson(message)));
                 }
             }
+            LOGGER.info("Connection terminated");
+            close();
         } catch (IOException e) {
             LOGGER.severe("[%s] %s".formatted(ipPort, e));
             connected = false;
-        } finally {
-            close();
         }
     }
 

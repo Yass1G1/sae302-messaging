@@ -70,8 +70,7 @@ public class ChatServer {
      */
     private void handleNewClient(Socket sock) throws IOException {
         ChatClientHandler client = new ChatClientHandler(sock);
-        client.eventReceiveLoop();
-        this.clientList.add(client);
+        clientList.add(client);
         if (clientList.size() == 1) {
             LOGGER.info("Ajout du client [%s] dans la liste (%d client connecté)"
                     .formatted(client.getIpPort(), clientList.size()));
@@ -79,6 +78,7 @@ public class ChatServer {
             LOGGER.info("Ajout du client [%s] dans la liste (%d clients connectés)"
                     .formatted(client.getIpPort(), clientList.size()));
         }
+        new Thread(client::eventReceiveLoop).start();
     }
 
     /**
@@ -86,7 +86,7 @@ public class ChatServer {
      * @param client client à retirer de la liste {@link #clientList}
      */
     public void removeClient(ChatClientHandler client) {
-        this.clientList.remove(client);
+        clientList.remove(client);
         LOGGER.fine("Client [%s] retiré de la liste (%d clients connectés)"
                 .formatted(client.getIpPort(), clientList.size()));
     }
@@ -111,13 +111,13 @@ public class ChatServer {
     public ChatClientHandler findClient(Contact contact) {
         ChatClientHandler client = null;
         int index = 0;
-        for (Contact contact1 : this.contactMap.values()) {
+        for (Contact contact1 : contactMap.values()) {
            if (contact1.equals(contact)) {
                break;
            }
            index++;
         }
-        client = this.clientList.get(index);
+        client = clientList.get(index);
         return client;
     }
 
@@ -144,11 +144,11 @@ public class ChatServer {
 
     public void sendEventToAllContacts(Event event) {
         String eventStr = event.toString();
-        for (ChatClientHandler client : this.clientList) {
+        for (ChatClientHandler client : clientList) {
             try {
                 client.send(eventStr);
             } catch (IOException e) {
-                LOGGER.severe(e.toString() + "for client : " + client.getIpPort());
+                LOGGER.severe("Cannot send event to all client = " + client.getIpPort() + " closed");
             }
         }
     }
@@ -216,36 +216,22 @@ public class ChatServer {
             return message;
         }
 
-        /**
-         * Boucle écho : renvoie tous les messages reçus.
-         */
-        public void echoLoop() throws IOException {
-            try {
-                String message = null;
-                while (!END_MESSAGE.equals(message)) {
-                    message = this.receive();
-                    LOGGER.info("[%s] Réception de : %s".formatted(ipPort, message));
-                    LOGGER.info("[%s] Envoi de : %s".formatted( ipPort, message));
-                    send(message);
-                }
-            } catch (IOException e) {
-                LOGGER.severe("[%s] %s".formatted(ipPort, e));
-            }
-            sock.close();
-        }
-
-        public void eventReceiveLoop() throws IOException {
+         public void eventReceiveLoop() {
+            LOGGER.info("Boucle de réception d'évènement");
             try {
                 String strEvent = null;
-                do {
+                while (!END_MESSAGE.equals(strEvent)) {
                     strEvent = this.receive();
                     LOGGER.info("[%s] Réception de : %s".formatted(ipPort, strEvent));
+                    if (!handleEvent(strEvent)) {
+                        break;
+                    }
                 }
-                while (!(handleEvent(strEvent)));
             } catch (IOException e) {
                 LOGGER.severe("[%s] %s".formatted(ipPort, e));
             }
-            sock.close();
+
+            close();
         }
 
         public boolean handleEvent(String jsonEvent) throws JSONException, IllegalStateException {
@@ -270,19 +256,19 @@ public class ChatServer {
                 // sendEventToAllContacts(new Event("SHUT", null));
                 throw new IllegalStateException("Login not authorized or already connected !");
             }
-            else { // modify connected state by replacing whole contact
-                contactMap.get(login).setConnected(true);
-                // Contact old = contactMap.get(login);
-                // Contact newest = new Contact(login, old.getAvatar());
-                // newest.setConnected(true);
-                // contactMap.replace(login, old, newest);
-
-                sendEventToAllContacts(new Event(Event.CONT, contactMap.get(login).toJsonObject()));
-            }
+            contactMap.get(login).setConnected(true);
+            LOGGER.info("Login \"" + login + "\" successfully connected !");
+            sendEventToAllContacts(new Event(Event.CONT, contactMap.get(login).toJsonObject()));
+            // Dernière ligne :
         }
 
-        public void close() {
+        public void close()  {
             removeClient(this);
+            try {
+                ChatServer.this.close();
+            } catch (IOException e) {
+                throw new RuntimeException(e);
+            }
         }
     }
 }
