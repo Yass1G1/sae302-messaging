@@ -85,8 +85,8 @@ public class ClientTCP {
 
             connected = true;
         } catch (ConnectException e) {
-            LOGGER.severe("Server not found or connection refused");
-            LOGGER.severe("Cannot instance new socket");
+            LOGGER.severe(e.getMessage() + " ; Server not found or can\'t connect ");
+            connected = false;
         }
 
     }
@@ -119,8 +119,10 @@ public class ClientTCP {
     }
 
     public void receiveLoop() {
+        if (!connected || in == null) {
+            LOGGER.severe("Cannot establish connection or null in-stream. Closing loop...");
+        }
         System.out.println(RED + "Boucle de réception de messages..." + RST);
-        connected = true;
         try {
             while (connected) {
                 String message = this.receive();

@@ -45,9 +45,11 @@ public class ChatClient extends ClientTCP {
                     break;
                 } else if (message.startsWith("{") && listener != null) {
                     Platform.runLater(() -> listener.handleEvent(Event.fromJson(message)));
+                } else {
+                    LOGGER.severe("Event does not start with \'{\' or listener is null");
                 }
             }
-            LOGGER.info("Connection terminated");
+            LOGGER.info("Boucle de réception de message fermée.");
             close();
         } catch (IOException e) {
             LOGGER.severe("[%s] %s".formatted(ipPort, e));
@@ -81,6 +83,21 @@ public class ChatClient extends ClientTCP {
         content.put("login", contact.getLogin());
         Event authEvent = new Event(Event.AUTH, content);
         sendEvent(authEvent);
+    }
+
+    public void sendListPostsEvent(long since, String select) {
+        JSONObject content = new JSONObject();
+        content.put("since", since);
+        content.put("select", select);
+        Event listPostEvt = new Event(Event.LIST_POSTS, content);
+        sendEvent(listPostEvt);
+    }
+
+    public void sendQuitEvent(Contact contact) {
+        JSONObject content = new JSONObject();
+        content.put("login", contact.getLogin());
+        Event quitEvt = new Event(Event.QUIT, content);
+        sendEvent(quitEvt);
     }
 
     /**

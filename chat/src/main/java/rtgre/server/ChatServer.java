@@ -2,14 +2,19 @@ package rtgre.server;
 
 import org.json.JSONException;
 import org.json.JSONObject;
+import rtgre.chat.ChatController;
+import rtgre.chat.net.ChatClient;
 import rtgre.modeles.Contact;
 import rtgre.modeles.ContactMap;
 import rtgre.modeles.Event;
+import rtgre.modeles.Post;
+import rtgre.modeles.PostVector;
 
 import java.io.*;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 import java.util.Vector;
 import java.util.logging.Logger;
 
@@ -20,6 +25,11 @@ public class ChatServer {
 
     private static final Logger LOGGER = Logger.getLogger(ChatServer.class.getCanonicalName());
     private Vector<ChatClientHandler> clientList;
+
+    private PostVector postList;
+    public PostVector getPostList() {
+        return postList;
+    }
 
     private ContactMap contactMap;
     public ContactMap getContactMap() {
@@ -32,6 +42,12 @@ public class ChatServer {
 
     public static void main(String[] args) throws IOException {
         ChatServer server = new ChatServer(2024);
+        try {
+            Thread.sleep(1000);
+        } catch (InterruptedException e) {
+            throw new RuntimeException(e);
+        }
+        daisyConnect();
         server.acceptClients();
     }
 
@@ -40,7 +56,14 @@ public class ChatServer {
         LOGGER.info("Serveur en écoute " + passiveSock);
         clientList = new Vector<>();
         contactMap = new ContactMap();
+        postList = new PostVector();
         contactMap.loadDefaultContacts();
+    }
+
+    /** Temporaire : connecte daisy pour test */
+    public static void daisyConnect() throws IOException {
+        ChatClient client = new ChatClient("localhost", 2024, null);
+        client.sendAuthEvent(new Contact("daisy", null));
     }
 
     /**
@@ -57,6 +80,7 @@ public class ChatServer {
                 handleNewClient(sock);
             } catch (IOException e) {
                 LOGGER.severe(e.toString());
+                break;
             }
             clientCounter++;
         }
@@ -78,7 +102,9 @@ public class ChatServer {
             LOGGER.info("Ajout du client [%s] dans la liste (%d clients connectés)"
                     .formatted(client.getIpPort(), clientList.size()));
         }
-        new Thread(client::eventReceiveLoop).start();
+        Thread evtReceive = new Thread(client::eventReceiveLoop);
+        //evtReceive.setDaemon(true);
+        evtReceive.start();
     }
 
     /**
@@ -86,9 +112,12 @@ public class ChatServer {
      * @param client client à retirer de la liste {@link #clientList}
      */
     public void removeClient(ChatClientHandler client) {
-        clientList.remove(client);
-        LOGGER.fine("Client [%s] retiré de la liste (%d clients connectés)"
-                .formatted(client.getIpPort(), clientList.size()));
+        if (clientList.remove(client)) {
+            LOGGER.fine("Client [%s] retiré de la liste (%d clients connectés)"
+                    .formatted(client.getIpPort(), clientList.size()));
+        } else {
+            LOGGER.warning("Client [%s] non trouvé dans la liste".formatted(client.getIpPort()));
+        }
     }
 
     public ServerSocket getPassiveSocket() {
@@ -109,16 +138,19 @@ public class ChatServer {
      * @return client de connexion sous la forme "client"
      */
     public ChatClientHandler findClient(Contact contact) {
-        ChatClientHandler client = null;
-        int index = 0;
-        for (Contact contact1 : contactMap.values()) {
-           if (contact1.equals(contact)) {
-               break;
-           }
-           index++;
+        if (contact == null) {
+            LOGGER.warning("Contact est null");
+            return null;
+        } else if (contactMap.size() != clientList.size()) { // fake contact doesn't have client assigned
+            return clientList.get(clientList.size() - 1);
         }
-        client = clientList.get(index);
-        return client;
+        for (ChatClientHandler client : clientList) {
+            if (client.getLogin() != null && client.getLogin().equals(contact.getLogin())) {
+                return client;
+            }
+        }
+        LOGGER.warning("No client found for contact : " + contact.getLogin());
+        return null;
     }
 
     /**
@@ -138,13 +170,14 @@ public class ChatServer {
                 client.close();
             }
         } else {
-            LOGGER.info("Cannot send event to contact : contact doesn't exist");
+            LOGGER.info("Cannot send event to contact : contact doesn\'t exist");
         }
     }
 
     public void sendEventToAllContacts(Event event) {
         String eventStr = event.toString();
-        for (ChatClientHandler client : clientList) {
+        for (Contact contact : contactMap.values()) { // this + findClient()'s logic explain why riri get 10x "CONT"...
+            ChatClientHandler client = findClient(contact);
             try {
                 client.send(eventStr);
             } catch (IOException e) {
@@ -159,6 +192,8 @@ public class ChatServer {
     public class ChatClientHandler {
 
         private static final Logger LOGGER = Logger.getLogger(ChatServer.class.getCanonicalName());
+
+        private String login;
 
         public static final String END_MESSAGE = "fin";
         /**
@@ -199,7 +234,8 @@ public class ChatServer {
             return ipPort;
         }
 
-        public void send(String message) throws IOException {
+        // external help needed (synchronized) because multiple client not allowed
+        public synchronized void send(String message) throws IOException {
             LOGGER.finest("send: %s".formatted(message));
             out.println(message);
             if (out.checkError()) {
@@ -207,43 +243,107 @@ public class ChatServer {
             }
         }
 
-        public String receive() throws IOException {
+        public synchronized String receive() throws IOException {
+            if (sock.isClosed()) { throw new IOException("Socket is closed"); }
             String message = in.readLine();
-            LOGGER.finest("receive: %s".formatted(message));
             if (message == null) {
                 throw new IOException("End of the stream has been reached");
             }
+            LOGGER.finest("receive: %s".formatted(message));
             return message;
         }
 
          public void eventReceiveLoop() {
             LOGGER.info("Boucle de réception d'évènement");
+            String strEvent;
             try {
-                String strEvent = null;
-                while (!END_MESSAGE.equals(strEvent)) {
+                do {
                     strEvent = this.receive();
                     LOGGER.info("[%s] Réception de : %s".formatted(ipPort, strEvent));
-                    if (!handleEvent(strEvent)) {
-                        break;
-                    }
-                }
+                } while(handleEvent(strEvent));
             } catch (IOException e) {
-                LOGGER.severe("[%s] %s".formatted(ipPort, e));
+                LOGGER.severe(e.toString());
             }
-
+            LOGGER.info("handleEvent False : closin connection");
             close();
+
         }
 
         public boolean handleEvent(String jsonEvent) throws JSONException, IllegalStateException {
-            Event event = Event.fromJson(jsonEvent); // Instance an Event out of jsonEvent
-            JSONObject content =  event.getContent(); // Get message content
-            String messageType = event.getType(); // Get message type (AUTH, QUIT etc...)
+            // Instance an Event out of jsonEvent
+            Event event = Event.fromJson(jsonEvent);
+            // Get message type (AUTH, QUIT etc...)
+            String messageType = event.getType();
+            // Get message content
+            JSONObject content =  event.getContent();
 
             if (messageType.equals(Event.AUTH)) {
                 doLogin(content);
                 return true;
             }
+            else if (messageType.equals(Event.LIST_CONTACTS)) {
+                doListContacts(content);
+                return true;
+            }
+            else if (messageType.equals(Event.MESG)) {
+                doMessage(content);
+                return true;
+            }
+            else if (messageType.equals(Event.LIST_POSTS)) {
+                doListPosts(content);
+                return true;
+            }
+            else if (messageType.equals(Event.QUIT)) {
+                doQuit(content);
+                return false;
+            }
             return false;
+        }
+
+        public void doQuit(JSONObject content) {
+            String login = content.getString("login");
+            contactMap.get(login).setConnected(false);
+            removeClient(this);
+            LOGGER.info("Login \"" + login + "\" successfully disconnected !");
+            sendEventToAllContacts(new Event(Event.CONT, contactMap.get(login).toJsonObject()));
+        }
+
+        public void doListPosts(JSONObject content) throws IllegalStateException{
+            if (!contactMap.containsKey(content.getString("select"))) {
+                throw new IllegalStateException("Contact " + content.getString("select") + " not found");
+            }
+            Vector<Post> sincePostList = postList.getPostsSince(content.getLong("since"));
+            for (Post post : sincePostList) {
+                if (post.getTo().equals(content.getString("select"))) {
+                    Event postEvt = new Event(Event.POST, post.toJsonObject());
+                    // won't work if multiple client connected BUT can't find anyway to retreive contact out of client
+                    sendEventToContact(contactMap.get(post.getFrom()), postEvt);
+                }
+            }
+        }
+
+        public void doMessage(JSONObject content) throws JSONException, IllegalStateException {
+            String to = content.getString("to");
+            String from = findClient(contactMap.get(to)).getLogin();
+            if (!contactMap.containsKey(to) || from.equals(to)) {
+                throw new IllegalStateException("Contact not authorized or sent msg to himself");
+            } else {
+                Post post = new Post(from, to, content.getString("body"));
+                Event postEvt = new Event(Event.POST, post.toJsonObject());
+                sendEventToContact(contactMap.get(to), postEvt);
+                sendEventToContact(contactMap.get(from), postEvt);
+                postList.add(post);
+            }
+        }
+
+        public void doListContacts(JSONObject content) throws JSONException, IllegalStateException {
+            for (Contact contact : getContactMap().values()) {
+                if (!content.getString("login").equals(contact.getLogin())) { // avoid sending to himself
+                    Event cont = new Event(Event.CONT, contact.toJsonObject());
+                    File banque = new File(Objects.requireNonNull(ChatController.class.getResource("banque_avatars.png")).getFile());
+                    sendEventToContact(Contact.fromJSON(content, banque), cont);
+                }
+            }
         }
 
         public void doLogin(JSONObject content) throws IllegalStateException, JSONException {
@@ -254,12 +354,12 @@ public class ChatServer {
             }
             else if (!(contactMap.containsKey(login)) || contactMap.get(login).isConnected()) { // login already present in ContactMap
                 // sendEventToAllContacts(new Event("SHUT", null));
-                throw new IllegalStateException("Login not authorized or already connected !");
+                throw new IllegalStateException(login + " : Login not authorized or already connected !");
             }
             contactMap.get(login).setConnected(true);
+            this.setLogin(login);
             LOGGER.info("Login \"" + login + "\" successfully connected !");
             sendEventToAllContacts(new Event(Event.CONT, contactMap.get(login).toJsonObject()));
-            // Dernière ligne :
         }
 
         public void close()  {
@@ -269,6 +369,14 @@ public class ChatServer {
             } catch (IOException e) {
                 throw new RuntimeException(e);
             }
+        }
+
+        public String getLogin() {
+            return login;
+        }
+
+        public void setLogin(String login) {
+            this.login = login;
         }
     }
 }

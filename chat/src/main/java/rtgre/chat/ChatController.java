@@ -1,6 +1,7 @@
 package rtgre.chat;
 
 import javafx.application.Platform;
+import javafx.beans.value.ObservableValue;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.embed.swing.SwingFXUtils;
@@ -15,10 +16,12 @@ import javafx.scene.layout.GridPane;
 import javafx.stage.FileChooser;
 import net.synedra.validatorfx.Check;
 import net.synedra.validatorfx.Validator;
+import org.json.JSONObject;
 import rtgre.chat.graphisme.ContactListViewCell;
 import rtgre.chat.graphisme.PostListViewCell;
 import rtgre.chat.net.ChatClient;
 import rtgre.modeles.*;
+import rtgre.server.ChatServer;
 
 import java.io.File;
 import java.io.IOException;
@@ -26,6 +29,7 @@ import java.net.URL;
 import java.util.Date;
 import java.util.Objects;
 import java.util.ResourceBundle;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -97,8 +101,7 @@ public class ChatController implements Initializable {
                 .decorates(loginTextField)
                 .immediate();
 
-        messageTextField.setDisable(true);
-        sendButton.setDisable(true);
+        //offlineSetup();
 
         // Callbacks
         avatarMenuItem.setOnAction(this::handleAvatarChange);
@@ -122,6 +125,10 @@ public class ChatController implements Initializable {
         contactsListView.getSelectionModel().selectedItemProperty().addListener(
                 (observableValue, previous, selected) -> handleContactSelection((Contact) selected));
 
+        ObservableValue<Boolean> canSendCondition = connectionButton.selectedProperty().not()
+                .or(contactsListView.getSelectionModel().selectedItemProperty().isNull());
+        sendButton.disableProperty().bind(canSendCondition);
+        messageTextField.disableProperty().bind(canSendCondition);
     }
 
     public void run() throws InterruptedException { // Méthode qui permet d'utiliser start
@@ -220,15 +227,13 @@ public class ChatController implements Initializable {
                 // receiveLoop.setDaemon(true);
                 receiveLoop.start();
                 client.sendAuthEvent(this.contact);
+                client.sendEvent(new Event(Event.LIST_CONTACTS, this.contact.toJsonObject()));
 
                 statusLabel.setText("Connected to " + loginTextField.getText() + "@" + host + ":" + port);
 
                 // handle "no-modification policy" once connected
                 loginTextField.setDisable(true);
                 avatarImageView.setDisable(true);
-
-                messageTextField.setDisable(false);
-                sendButton.setDisable(false);
 
                 connectionButton.setText("Déconnexion");
 
@@ -239,6 +244,7 @@ public class ChatController implements Initializable {
             }
 
         } else {
+            client.sendQuitEvent(this.contact);
             offlineSetup();
         }
     }
@@ -250,11 +256,11 @@ public class ChatController implements Initializable {
         clearLists();
         connectionButton.arm();
         connectionButton.disarm();
-        try {
+
+
+        if (this.client.isConnected()) {
             this.contact.setConnected(false);
             this.client.close();
-        } catch (NullPointerException e) {
-            ChatApplication.LOGGER.info("Cannot close connection : No one is logged !");
         }
 
         statusLabel.setText("Not connected");
@@ -262,8 +268,8 @@ public class ChatController implements Initializable {
         loginTextField.setDisable(false);
         avatarImageView.setDisable(false);
 
-        messageTextField.setDisable(true);
-        sendButton.setDisable(true);
+        //messageTextField.setDisable(true);
+        //sendButton.setDisable(true);
 
         connectionButton.setText("Connexion");
     }
@@ -280,7 +286,6 @@ public class ChatController implements Initializable {
     private boolean initConnection(String host, int port, ChatController listener) throws IOException {
         // instance new ChatClient with ip:port
         client = new ChatClient(host, port, listener);
-
         return client.isConnected();
     }
 
@@ -323,17 +328,20 @@ public class ChatController implements Initializable {
 
     public void onActionSend(ActionEvent actionEvent) throws IOException {
             String contactSelected = getSelectedContactLogin();
-            if (contactSelected != null) {
+            if (contactSelected != null && !messageTextField.getText().isEmpty()) {
                 Message message = new Message(contactSelected, messageTextField.getText());
                 ChatApplication.LOGGER.info("Sending message : " + message);
-                Post newPost = new Post(this.contact.getLogin(), contactSelected,
-                        message.getBody());
-                postsObservableList.add(newPost);
-                postsListView.refresh();
+                sendMessageEvent(message);
                 messageTextField.clear();
             } else {
                 ChatApplication.LOGGER.info("Cannot send message : No contact selected !");
             }
+    }
+
+    public void sendMessageEvent(Message msg) {
+        JSONObject msgObj = msg.toJsonObject();
+        Event msgEvent = new Event(Event.MESG, msgObj);
+        client.sendEvent(msgEvent);
     }
 
     void handleContactSelection(Contact contactSelected) {
@@ -343,8 +351,8 @@ public class ChatController implements Initializable {
             Post welcome = new Post("System", contactSelected.getLogin(),
                     "Bienvenu dans la discussion avec " + contactSelected.getLogin());
             postsObservableList.add(welcome);
+            client.sendListPostsEvent(0, contactSelected.getLogin());
             postsListView.refresh();
-
         }
     }
 
@@ -352,13 +360,39 @@ public class ChatController implements Initializable {
         String messageType = event.getType(); // Get message type (AUTH, QUIT etc...)
         if (messageType.equals(Event.CONT)) {
             handleContEvent(event);
-        } else {
+        }
+        else if (messageType.equals(Event.POST)) {
+            JSONObject msgObj = event.getContent();
+            UUID id = UUID.fromString(msgObj.getString("id"));
+            long timestamp = msgObj.getLong("timestamp");
+            String from = msgObj.getString("from");
+            String to = msgObj.getString("to");
+            String body = msgObj.getString("body");
+
+            Post postEvent = new Post(id, timestamp, from, to, body);
+            handlePostEvent(postEvent);
+        }
+        else {
+            ChatApplication.LOGGER.info("Event type : " + messageType + " -> Closing connection");
             client.close();
         }
     }
 
+    public void handlePostEvent(Post postEvent) {
+        try {
+            if (postEvent.getTo().equals(getSelectedContactLogin()) && !postsObservableList.contains(postEvent)) {
+                postsObservableList.add(postEvent);
+                postsListView.refresh();
+            }
+        } catch (IOException e) {
+            ChatApplication.LOGGER.info("Error while retrieving selected contact");
+        }
+
+    }
+
     public void handleContEvent(Event event) {
         String login = event.getContent().getString("login");
+        boolean connected = event.getContent().getBoolean("connected");
 
         if (contactMap.containsKey(login)) { // Contact IS already is database
             contactMap.get(login).setConnected(true);
@@ -368,10 +402,10 @@ public class ChatController implements Initializable {
         else { // Contact ISN'T in database
             File banque = new File(Objects.requireNonNull(getClass().getResource("banque_avatars.png")).getFile()
             );
-            Contact newContact = new Contact(login, true, banque);
+            Contact newContact = new Contact(login, connected, banque);
             contactMap.add(newContact);
             contactsObservableList.add(newContact);
-            ChatApplication.LOGGER.info("Contact crée: " + newContact + " est connecté !");
+            ChatApplication.LOGGER.info("Contact crée: " + newContact + " a été ajouté à la liste  !");
         }
     }
 
