@@ -93,6 +93,8 @@ public class ChatClient extends ClientTCP {
         sendEvent(listPostEvt);
     }
 
+    //public void sendJoinEvent()
+
     public void sendQuitEvent(Contact contact) {
         JSONObject content = new JSONObject();
         content.put("login", contact.getLogin());

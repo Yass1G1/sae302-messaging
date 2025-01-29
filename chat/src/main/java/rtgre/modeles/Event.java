@@ -11,6 +11,8 @@ public class Event {
     public static final String JOIN = "JOIN";
     public static final String POST = "POST";
     public static final String CONT = "CONT";
+    public static final String LIST_ROOMS = "LSTR";
+    public static final String ROOM = "ROOM";
     public static final String LIST_CONTACTS = "LSTC";
     public static final String LIST_POSTS = "LSTP";
     public static final String SYSTEM = "SYST";
