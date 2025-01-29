@@ -9,26 +9,29 @@ public class Room {
 
     protected String roomName;
     protected HashSet<String> loginSet;
+    //private UnreadCount unreadCount;
+    //public UnreadCount getUnreadCount() { return this.unreadCount; }
 
     public String getRoomName() {
-        return roomName;
+        return this.roomName;
     }
 
     public HashSet<String> getLoginSet() {
-        return loginSet;
+        return this.loginSet;
     }
 
     public Room(String roomName) {
         this.roomName = roomName;
+        //this.unreadCount = new UnreadCount();
     }
 
     public String abbreviation() {
-        return roomName.substring(2); // on évite le "#"
+        return this.roomName.substring(2); // on évite le "#"
     }
 
     @Override
     public String toString() {
-        return roomName;
+        return this.roomName;
     }
 
     @Override

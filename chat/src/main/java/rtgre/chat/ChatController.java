@@ -21,6 +21,7 @@ import rtgre.chat.graphisme.PostListViewCell;
 import rtgre.chat.graphisme.RoomListViewCell;
 import rtgre.chat.net.ChatClient;
 import rtgre.modeles.*;
+import rtgre.modeles.UnreadCount;
 import rtgre.server.ChatServer;
 
 import java.io.File;
@@ -61,13 +62,10 @@ public class ChatController implements Initializable {
     private Validator validatorLogin = new Validator();
 
     private Contact contact;
+    public Contact getContact() { return contact; }
 
     private ContactMap contactMap = new ContactMap();
-
-
-    public ContactMap getContactsMap() {
-        return this.contactMap;
-    }
+    public ContactMap getContactsMap() {return this.contactMap; }
 
     private Room currentRoom;
     public Room getCurrentRoom() { return this.currentRoom; }
@@ -82,6 +80,12 @@ public class ChatController implements Initializable {
         welcomeText.setText("Welcome to JavaFX Application!");
     }
 
+    /**
+     * Méthode d'initialisation appelé lors du démarre de l'application.
+     * Défini les variables nécéssaire à son fonctionnement et démarre les différents threads
+     * @param url
+     * @param resourceBundle
+     */
     @Override
     public void initialize(URL url, ResourceBundle resourceBundle) {
         ChatApplication.LOGGER.info("Initialisation de l'interface graphique");
@@ -123,13 +127,14 @@ public class ChatController implements Initializable {
 
         initContactListView();
 
+        // Liaison des vues graphiques des listes aux classes modélisant leur cellule respectives
         contactsListView.setCellFactory(contactListView -> new ContactListViewCell());
         postsListView.setCellFactory(postListView -> new PostListViewCell(this));
         roomsListView.setCellFactory(roomListView -> new RoomListViewCell());
 
         // ### TEMPORARY MODIFICATION ###
-        ChatApplication.LOGGER.info("Liste contacts : " + getContactsMap());
-        loginTextField.setText("riri");
+        //ChatApplication.LOGGER.info("Liste contacts : " + getContactsMap());
+        //loginTextField.setText("riri");
         //connectionButton.fire();
         //getSelectedContactLogin();
         // ### TEMPORARY MODIFICATION ###
@@ -145,12 +150,16 @@ public class ChatController implements Initializable {
 
         sendButton.disableProperty().bind(canSendCondition);
         messageTextField.disableProperty().bind(canSendCondition);
+
     }
 
     public void run() throws InterruptedException { // Méthode qui permet d'utiliser start
         datetimeLoop();
     }
 
+    /**
+     * Instancie 2 contacts (fifi et riri) et les ajoutes à l'annuaire ContactMap ainsi qu'à la liste "observable"
+     */
     public void initContactListView() {
         Contact riri = new Contact(
                 "riri",
@@ -169,6 +178,10 @@ public class ChatController implements Initializable {
         contactsObservableList.add(fifi);
     }
 
+    /**
+     * Méthode qui permet d'afficher la date et de la mettre à jour automatiquement toutes les minutes
+     * @throws InterruptedException si un problème survient lors de l'attente
+     */
     public void datetimeLoop() throws InterruptedException {
         while (true) {
             String datetime = "%1$ta %1$te %1$tb %1$tY - %1$tR".formatted(new Date());
@@ -183,6 +196,10 @@ public class ChatController implements Initializable {
 
     }
 
+    /**
+     * Méthode qui vérfiie si le nom d'utilisateur respecte bien les normes orthographiques imposées.
+     * @param context ?
+     */
     private void checkLogin(Check.Context context) {
         Matcher loginMatcher = LOGIN_PATTERN.matcher(loginTextField.getText());
         if (!loginMatcher.matches()) {
@@ -199,10 +216,6 @@ public class ChatController implements Initializable {
 
         // Deactivate button if login pattern not respected
         connectionButton.disableProperty().bind(validatorLogin.containsErrorsProperty());
-    }
-
-    public Contact getContact() {
-        return contact;
     }
 
     private final Pattern hostPortPattern = Pattern.compile("^([-.a-zA-Z0-9]+)(?::([0-9]{1,5}))?$");
@@ -342,6 +355,8 @@ public class ChatController implements Initializable {
         this.currentRoom = null;
         if (selectedItem != null) {
             ChatApplication.LOGGER.info("Selected contact : " + this.selectedContact);
+            //this.selectedContact.getUnreadCount().setUnreadCount(0);
+            contactsListView.refresh();
             return selectedItem.toString().substring(1); // to remove "@"
         } else {
             ChatApplication.LOGGER.info("No selected Contact");
@@ -353,10 +368,12 @@ public class ChatController implements Initializable {
         //contactsListView.getSelectionModel().clearSelection();
         //contactsListView.refresh();
         roomsListView.refresh();
-        currentRoom = roomsListView.getSelectionModel().getSelectedItem();
+        this.currentRoom = roomsListView.getSelectionModel().getSelectedItem();
         Object selectedItem = roomsListView.getSelectionModel().getSelectedItem();
         if (selectedItem != null) {
             ChatApplication.LOGGER.info("Selected room : " + selectedItem);
+            //this.currentRoom.getUnreadCount().setUnreadCount(0);
+            roomsListView.refresh();
             return selectedItem.toString();
         } else {
             ChatApplication.LOGGER.info("No selected Room");
@@ -365,8 +382,8 @@ public class ChatController implements Initializable {
     }
 
     public void onActionSend(ActionEvent actionEvent) throws IOException {
-            String contactSelected = getSelectedContactLogin();
-            String roomSelected  = getSelectedRoomName();
+        String contactSelected = getSelectedContactLogin();
+        String roomSelected  = getSelectedRoomName();
 
             if (contactSelected != null && !messageTextField.getText().isEmpty()) { // Contact selection
                 Message message = new Message(contactSelected, messageTextField.getText());
@@ -436,13 +453,11 @@ public class ChatController implements Initializable {
             String body = msgObj.getString("body");
 
             Post postEvent = new Post(id, timestamp, from, to, body);
-            ChatApplication.LOGGER.info("Message handled by handlepostevent : " + postEvent);
             handlePostEvent(postEvent);
         }
         else if (messageType.equals(Event.ROOM)) {
             Room roomEvent = new Room(event.getContent().getString("roomName"));
             handleRoomEvent(roomEvent);
-
         }
         else {
             ChatApplication.LOGGER.info("Event type : " + messageType + " -> Closing connection");
@@ -466,12 +481,14 @@ public class ChatController implements Initializable {
                 if ((postEvent.getTo().equals(getCurrentRoom().getRoomName()) && !postsObservableList.contains(postEvent))) {
                     ChatApplication.LOGGER.info("Adding message to postlist : " + postEvent);
                     postsObservableList.add(postEvent);
+                    //this.currentRoom.getUnreadCount().incrementUnreadCount();
                     postsListView.refresh();
                 }
                 // Contact
             } else if ((postEvent.getTo().equals(getSelectedContactLogin()) && !postsObservableList.contains(postEvent))) {
                 ChatApplication.LOGGER.info("Adding message to postlist : " + postEvent);
                 postsObservableList.add(postEvent);
+                //this.selectedContact.getUnreadCount().incrementUnreadCount();
                 postsListView.refresh();
             }
         } catch (IOException e) {
