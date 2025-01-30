@@ -116,6 +116,13 @@ public class Contact {
         return "{\"login\":\"" + this.login + "\",\"connected\":" + this.connected + "}";
     }
 
+    /**
+     * Méthode de classe crée un contact et change son état en "connecté"
+     *
+     * @param jsonObject un contact modélisé sous forme d'objet JSON
+     * @param banques_avatar un fichier contenant 9 avatars différents
+     * @return
+     */
     public static Contact fromJSON(JSONObject jsonObject, File banques_avatar) {
         if (!(jsonObject.has("avatar"))) {
             return new Contact(

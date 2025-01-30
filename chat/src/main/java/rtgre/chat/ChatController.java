@@ -220,6 +220,12 @@ public class ChatController implements Initializable {
 
     private final Pattern hostPortPattern = Pattern.compile("^([-.a-zA-Z0-9]+)(?::([0-9]{1,5}))?$");
 
+    /**
+     * Méthode invoqué lors du clic sur le bouton "Connexion"
+     * Appelle toutes les autres méthodes (authentification, liste des contacts...)
+     * @param actionEvent Action de l'utilisateur (ici : un clic)
+     * @throws IOException ?
+     */
     public void handleConnection(ActionEvent actionEvent) throws IOException {
         // avatar retrieving
         java.awt.Image avt = SwingFXUtils.fromFXImage(this.avatarImageView.getImage(), null);
@@ -282,8 +288,8 @@ public class ChatController implements Initializable {
         }
     }
 
-    /*
-        Set interface element as should when offline state
+    /**
+     * Remet l'interface "par défaut"
      */
     public void offlineSetup() {
         clearLists();
@@ -307,6 +313,9 @@ public class ChatController implements Initializable {
         connectionButton.setText("Connexion");
     }
 
+    /**
+     * Génère un message d'alerte et ouvre une fenêtre "pop-up"
+     */
     public void alertError() {
         // Alert pop-up
         Alert alert = new Alert(Alert.AlertType.ERROR);
@@ -316,13 +325,23 @@ public class ChatController implements Initializable {
         alert.showAndWait();
     }
 
+    /**
+     * Ouvre la connection et instance un nouvel objet ChatClient
+     * @param host l'hôte distante
+     * @param port le port distant
+     * @param listener l'objet ChatController qui "écoutera" les évènement
+     * @return True ou False si le client est bien connecté
+     * @throws IOException ?
+     */
     private boolean initConnection(String host, int port, ChatController listener) throws IOException {
         // instance new ChatClient with ip:port
         client = new ChatClient(host, port, listener);
         return client.isConnected();
     }
 
-
+    /**
+     * Méthode qui remet à zero toutes les listes et rafraichi l'interface graphique
+     */
     private void clearLists() {
         contactsObservableList.clear();
         postsObservableList.clear();
@@ -332,6 +351,10 @@ public class ChatController implements Initializable {
         contactsListView.refresh();
     }
 
+    /**
+     * Gère le changement d'avatar en ouvrant une fenêtre pour choisir une image
+     * @param mouseEvent Evènement de souris
+     */
     public void handleAvatarChange(javafx.event.Event mouseEvent) {
         FileChooser fileChooser = new FileChooser();
         fileChooser.setTitle("Choisir un avatar");
@@ -346,6 +369,11 @@ public class ChatController implements Initializable {
         }
     }
 
+    /**
+     * Récupère et retourne le client sélectionné dans la liste graphique des clients
+     * @return le contact sélectionné
+     * @throws IOException
+     */
     public String getSelectedContactLogin() throws IOException {
         //roomsListView.getSelectionModel().clearSelection();
         //roomsListView.refresh();
@@ -364,6 +392,11 @@ public class ChatController implements Initializable {
         }
     }
 
+    /**
+     * Récupère et retourne le salon sélectionné depuis la liste graphique des salons
+     * @return
+     * @throws IOException
+     */
     public String getSelectedRoomName() throws IOException {
         //contactsListView.getSelectionModel().clearSelection();
         //contactsListView.refresh();
@@ -381,6 +414,11 @@ public class ChatController implements Initializable {
         }
     }
 
+    /**
+     * Méthode qui gère l'envoi des messages à un contact/salon
+     * @param actionEvent Evènement "clic" sur le bouton (envoyer)
+     * @throws IOException
+     */
     public void onActionSend(ActionEvent actionEvent) throws IOException {
         String contactSelected = getSelectedContactLogin();
         String roomSelected  = getSelectedRoomName();
@@ -401,13 +439,20 @@ public class ChatController implements Initializable {
             }
     }
 
+    /**
+     * Envoi un évènement depuis un message
+     * @param msg un message sous la forme "Message"
+     */
     public void sendMessageEvent(Message msg) {
         JSONObject msgObj = msg.toJsonObject();
         Event msgEvent = new Event(Event.MESG, msgObj);
         client.sendEvent(msgEvent);
     }
 
-
+    /**
+     * Gère le changement de la liste des posts et l'envoi de message vers un contact
+     * @param contactSelected un contact sous la forme "Contact"
+     */
     void handleContactSelection(Contact contactSelected) {
         if (contactSelected != null) {
             postsObservableList.clear();
@@ -422,11 +467,14 @@ public class ChatController implements Initializable {
         }
     }
 
+    /**
+     * Gère l'affichage de la liste des posts lié au salon sélectionné
+     * @param roomSelected le salon sélectionné
+     */
     void handleRoomSelection(Room roomSelected) {
-        ChatApplication.LOGGER.info("handleRoomSelection");
         if (roomSelected != null) {
             postsObservableList.clear();
-            ChatApplication.LOGGER.info("Clic sur " + roomSelected);
+            ChatApplication.LOGGER.finest("Clic sur " + roomSelected);
             this.currentRoom = roomSelected;
             this.selectedContact = null;
             Post welcome = new Post("System", this.currentRoom.toString(),
@@ -439,6 +487,10 @@ public class ChatController implements Initializable {
         }
     }
 
+    /**
+     * Gère les évènements reçus et les traites en fonction de leur type
+     * @param event l'évènement reçu
+     */
     public void handleEvent(Event event) {
         String messageType = event.getType(); // Get message type (AUTH, QUIT etc...)
         if (messageType.equals(Event.CONT)) {
@@ -465,6 +517,10 @@ public class ChatController implements Initializable {
         }
     }
 
+    /**
+     * Gère les évènements liés aux salons
+     * @param roomSelected Salon sélectionné
+     */
     public void handleRoomEvent(Room roomSelected) {
         try {
             roomsObservableList.add(roomSelected);
@@ -474,6 +530,10 @@ public class ChatController implements Initializable {
         }
     }
 
+    /**
+     * Gère les évènements liés aux posts
+     * @param postEvent le post à traiter
+     */
     public void handlePostEvent(Post postEvent) {
         try {
                 // Room
@@ -497,8 +557,8 @@ public class ChatController implements Initializable {
     }
 
     /**
-     *
-     * @param event
+     * Gère les évènements de type "CONT" : (dé)connexions des contacts
+     * @param event l'évènement
      */
     public void handleContEvent(Event event) {
         String login = event.getContent().getString("login");

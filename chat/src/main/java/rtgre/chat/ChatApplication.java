@@ -31,6 +31,9 @@ public class ChatApplication extends Application {
 
     }
 
+    /**
+     * Permet de lire le fichier de configuration de la journalisation et de l'invoquer
+     */
     static {
         try {
             InputStream is = ChatApplication.class.getResource("logging.properties").openStream();

@@ -50,6 +50,13 @@ public class Event {
         return toJsonObject().toString();
     }
 
+    /**
+     * Instance et retourne un évènement crée à partir d'un chaine de caractère sérialisée en json
+     *
+     * @param json l'évènement sous forme de chaine de caractère séralisé en json
+     * @return l'évènement sous la forme d'une instance d'Event
+     * @throws JSONException
+     */
     public static Event fromJson(String json) throws JSONException {
         JSONObject obj = new JSONObject(json); // put in JSONObject first
         String type = obj.getString("type"); // retreive type from it
