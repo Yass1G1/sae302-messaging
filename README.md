@@ -1,5 +1,3 @@
-# sae302-messaging
-
 # 💬 RTGRE - Application de Chat (SAE)
 
 ## 📌 Description
